@@ -58,7 +58,7 @@ export function EditorTip({ onTarget }: { onTarget: (target: CoachTarget | null)
       : {
         target: 'tools',
         title: t('3. เครื่องมือทั้งหมดอยู่แถบซ้าย', '3. All tools on the left'),
-        body: t('ชี้ที่ปุ่มเพื่อดูชื่อและคีย์ลัด เช่น เส้นตรง (L), กรอบสี่เหลี่ยม (R), สมมาตรซ้าย-ขวา (X), ใส่ชื่อ / ข้อความ (T)', 'Hover a button to see its name and shortcut, e.g. Line (L), Rectangle (R), Mirror left-right (X), Name / text (T).'),
+        body: t('ชี้ที่ปุ่มเพื่อดูว่าใช้ทำอะไรและคีย์ลัด ส่วนแถบใต้ลายจะบอกวิธีใช้เครื่องมือที่เลือกอยู่ · ปรับขนาดลายได้ที่ปุ่ม “ขนาด”', 'Point at a button to see what it does and its shortcut; the line under the pattern explains the selected tool · resize the pattern with “Size”.'),
       },
     {
       target: 'export',

@@ -20,6 +20,7 @@ import { uid } from '../lib/threads';
 import { ToolSheet, type SheetSection } from '../components/ToolSheet';
 import { EditorTip, type CoachTarget } from '../components/EditorTip';
 import { StlImportNote } from '../components/StlImportNote';
+import { copySourcePhoto, getSourcePhoto, rememberPhoto, type SourcePhoto } from '../lib/sourcePhoto';
 
 // three.js is large: load the 3D preview only when its tab is opened
 const Preview3D = lazy(() => import('../components/Preview3D').then((m) => ({ default: m.Preview3D })));
@@ -45,20 +46,36 @@ const snap = (p: Pattern, full = false): Snap => ({
 });
 
 /**
- * `short` is the visible name (phone tool bar / "More" sheet). `phone` tools stay in the phone's
- * bottom bar; the rest move into the "More" sheet there. Pan is in the bar because the editor canvas
- * has no two-finger pan on touch screens.
+ * `short` is the visible name (phone tool bar / "More" sheet), `rail` the name under the icon in the
+ * desktop rail, `desc` what it does (rail popover and the hint line under the canvas; `touch` = phone
+ * wording). `phone` tools stay in the phone's bottom bar; the rest move into the "More" sheet there.
+ * Pan is in the bar because the editor canvas has no two-finger pan on touch screens.
  */
-const TOOLS: { id: Tool; icon: IconName; label: string; short: string; key: string; phone?: boolean }[] = [
-  { id: 'pencil', icon: 'pencil', label: t('ดินสอ', 'Pencil'), short: t('ดินสอ', 'Pencil'), key: 'B', phone: true },
-  { id: 'eraser', icon: 'eraser', label: t('ยางลบ', 'Eraser'), short: t('ยางลบ', 'Eraser'), key: 'E', phone: true },
-  { id: 'fill', icon: 'fill', label: t('เทสี', 'Fill'), short: t('เทสี', 'Fill'), key: 'G', phone: true },
-  { id: 'picker', icon: 'picker', label: t('ดูดสี', 'Eyedropper'), short: t('ดูดสี', 'Eyedropper'), key: 'I' },
-  { id: 'line', icon: 'line', label: t('เส้นตรง', 'Line'), short: t('เส้นตรง', 'Line'), key: 'L' },
-  { id: 'rect', icon: 'rect', label: t('กรอบสี่เหลี่ยม', 'Rectangle'), short: t('กรอบสี่เหลี่ยม', 'Rectangle'), key: 'R' },
-  { id: 'pan', icon: 'pan', label: t('เลื่อนมุมมอง (กด Space ค้าง)', 'Pan (hold Space)'), short: t('เลื่อนมุมมอง', 'Pan'), key: 'H', phone: true },
-  { id: 'hole', icon: 'hole', label: t('แก้ไขช่องปัก/โครง', 'Edit cells/frame'), short: t('แก้ไขช่องปัก/โครง', 'Edit cells/frame'), key: 'K' },
+type ToolDef = { id: Tool; icon: IconName; label: string; short: string; rail: string; desc: (touch: boolean) => string; key: string; phone?: boolean };
+const tap = (touch: boolean) => (touch ? t('แตะ', 'Tap') : t('คลิก', 'Click'));
+const TOOLS: ToolDef[] = [
+  { id: 'pencil', icon: 'pencil', label: t('ดินสอ', 'Pencil'), short: t('ดินสอ', 'Pencil'), rail: t('ดินสอ', 'Pencil'), key: 'B', phone: true,
+    desc: (touch) => touch ? t('แตะหรือลากบนตารางเพื่อปักด้วยสีที่เลือก', 'Tap or drag on the grid to stitch with the selected color')
+      : t('คลิกหรือลากบนตารางเพื่อปักด้วยสีที่เลือก · คลิกขวาเพื่อลบ', 'Click or drag on the grid to stitch with the selected color · right-click erases') },
+  { id: 'eraser', icon: 'eraser', label: t('ยางลบ', 'Eraser'), short: t('ยางลบ', 'Eraser'), rail: t('ยางลบ', 'Eraser'), key: 'E', phone: true,
+    desc: (touch) => t(`${tap(touch)}หรือลากเพื่อลบฝีเข็มออก`, `${tap(touch)} or drag to remove stitches`) },
+  { id: 'fill', icon: 'fill', label: t('เทสี', 'Fill'), short: t('เทสี', 'Fill'), rail: t('เทสี', 'Fill'), key: 'G', phone: true,
+    desc: (touch) => t(`${tap(touch)}ช่องหนึ่งเพื่อเทสีที่เลือกให้ทุกช่องที่ติดกันและเป็นสีเดียวกัน`, `${tap(touch)} a cell to fill it and every touching cell of the same color`) },
+  { id: 'picker', icon: 'picker', label: t('ดูดสี', 'Eyedropper'), short: t('ดูดสี', 'Eyedropper'), rail: t('ดูดสี', 'Pick'), key: 'I',
+    desc: (touch) => t(`${tap(touch)}ฝีเข็มในลายเพื่อหยิบสีนั้นมาใช้ต่อ`, `${tap(touch)} a stitch to pick up its color`) },
+  { id: 'line', icon: 'line', label: t('เส้นตรง', 'Line'), short: t('เส้นตรง', 'Line'), rail: t('เส้นตรง', 'Line'), key: 'L',
+    desc: () => t('ลากจากจุดเริ่มไปจุดปลายเพื่อวาดเส้นตรง', 'Drag from start to end to draw a straight line') },
+  { id: 'rect', icon: 'rect', label: t('กรอบสี่เหลี่ยม', 'Rectangle'), short: t('กรอบสี่เหลี่ยม', 'Rectangle'), rail: t('สี่เหลี่ยม', 'Rect'), key: 'R',
+    desc: () => t('ลากเพื่อวาดกรอบสี่เหลี่ยม (เฉพาะเส้นขอบ)', 'Drag to draw a rectangle outline') },
+  { id: 'pan', icon: 'pan', label: t('เลื่อนมุมมอง (กด Space ค้าง)', 'Pan (hold Space)'), short: t('เลื่อนมุมมอง', 'Pan'), rail: t('เลื่อน', 'Pan'), key: 'H', phone: true,
+    desc: (touch) => touch ? t('ลากเพื่อเลื่อนดูส่วนอื่นของลาย', 'Drag to move around the pattern')
+      : t('ลากเพื่อเลื่อนดูส่วนอื่นของลาย · หรือกด Space ค้างแล้วลาก', 'Drag to move around the pattern · or hold Space and drag') },
+  { id: 'hole', icon: 'hole', label: t('แก้ไขช่องปัก/โครง', 'Edit cells/frame'), short: t('แก้ไขช่องปัก/โครง', 'Edit cells/frame'), rail: t('รูปทรง', 'Shape'), key: 'K',
+    desc: () => t('กำหนดว่าช่องไหนปักได้ ช่องไหนเป็นโครงทึบ หรือตัดออก (ใช้กับชิ้นงานพิมพ์ 3 มิติ)', 'Choose which cells are stitchable, solid frame or cut out (for 3D-printed pieces)') },
 ];
+
+/** what a rail button shows in its popover */
+type Pop = { name: string; desc: string; key?: string; x: number; y: number };
 
 const VIEWS = [['stitch', t('ฝีเข็ม', 'Stitches')], ['color', t('สี', 'Color')], ['symbol', t('สัญลักษณ์', 'Symbol')]] as const;
 
@@ -99,6 +116,12 @@ export function Editor({ id }: { id: string }) {
   const closeMore = useCallback(() => setMoreOpen(false), []);
   /** element the first-run tip is pointing at */
   const [coach, setCoach] = useState<CoachTarget | null>(null);
+  /** desktop rail: the popover next to the button being pointed at or focused */
+  const [pop, setPop] = useState<Pop | null>(null);
+  /** the photo this pattern was made from, when this device has it (undefined = still looking) */
+  const [photo, setPhoto] = useState<SourcePhoto | null | undefined>(undefined);
+  const reloadPhoto = useCallback(() => { getSourcePhoto(id).then(setPhoto); }, [id]);
+  useEffect(reloadPhoto, [reloadPhoto]);
   const undo = useRef<Snap[]>([]);
   const redo = useRef<Snap[]>([]);
   const [, force] = useState(0);
@@ -263,6 +286,41 @@ export function Editor({ id }: { id: string }) {
     },
   ];
 
+  /** phone layout: tap wording, and no rail popover (read on each render, so a resized window follows) */
+  const touch = window.matchMedia('(max-width: 900px)').matches;
+  // desktop rail popover: the name, what it does and the shortcut (only where the rail is vertical)
+  const popProps = (name: string, desc: string, key?: string) => {
+    const show = (el: HTMLElement) => {
+      if (touch) return;
+      const r = el.getBoundingClientRect();
+      setPop({ name, desc, key, x: r.right + 10, y: r.top + r.height / 2 });
+    };
+    return {
+      onPointerEnter: (e: React.PointerEvent<HTMLElement>) => { if (e.pointerType === 'mouse') show(e.currentTarget); },
+      onPointerLeave: () => setPop(null),
+      onFocus: (e: React.FocusEvent<HTMLElement>) => { if (e.currentTarget.matches(':focus-visible')) show(e.currentTarget); },
+      onBlur: () => setPop(null),
+    };
+  };
+  const curTool = TOOLS.find((x) => x.id === tool)!;
+  const railExtras: { key: string; icon: IconName; rail: string; name: string; desc: string; kbd?: string; on?: boolean; onClick: () => void }[] = [
+    { key: 'text', icon: 'text', rail: t('ข้อความ', 'Text'), name: t('ใส่ชื่อ / ข้อความ', 'Name / text'), kbd: 'T',
+      desc: t('พิมพ์ชื่อหรือข้อความ แล้ววางลงในลายเป็นตัวอักษรแบบฝีเข็ม', 'Type a name or words and place them as stitched letters'), onClick: () => setTextDlg(true) },
+    { key: 'resize', icon: 'resize', rail: t('ขนาด', 'Size'), name: t('ขนาดและแบบ', 'Size and model'),
+      desc: photo
+        ? t('ย่อ/ขยายลาย เปลี่ยนผ้า หรือแปลงจากรูปต้นฉบับใหม่ในขนาดอื่น', 'Make the pattern bigger or smaller, change fabric, or make it again from its photo at another size')
+        : t('ย่อ/ขยายลาย เปลี่ยนผ้า หรือย้ายไปชิ้นงานแบบอื่น', 'Make the pattern bigger or smaller, change fabric, or move it to another model'),
+      onClick: () => setResizing(true) },
+  ];
+  const railToggles: { key: string; icon: IconName; rail: string; name: string; desc: string; kbd?: string; on: boolean; onClick: () => void }[] = [
+    { key: 'mx', icon: 'mirrorX', rail: t('ซ้าย-ขวา', 'Mirror ↔'), name: t('สมมาตรซ้าย-ขวา', 'Mirror left-right'), kbd: 'X', on: mirrorX,
+      desc: t('ปักฝั่งหนึ่ง อีกฝั่งจะเกิดเหมือนกันแบบกระจก', 'Stitch one side and the other side mirrors it'), onClick: () => setMirrorX(!mirrorX) },
+    { key: 'my', icon: 'mirrorY', rail: t('บน-ล่าง', 'Mirror ↕'), name: t('สมมาตรบน-ล่าง', 'Mirror top-bottom'), kbd: 'Y', on: mirrorY,
+      desc: t('ปักด้านบน ด้านล่างจะเกิดเหมือนกันแบบกระจก', 'Stitch the top and the bottom mirrors it'), onClick: () => setMirrorY(!mirrorY) },
+    { key: 'grid', icon: 'grid', rail: t('ตาราง', 'Grid'), name: t('เส้นตาราง', 'Grid lines'), on: grid,
+      desc: t('แสดงหรือซ่อนเส้นตาราง', 'Show or hide the grid lines'), onClick: () => setGrid(!grid) },
+  ];
+
   const doExport = async (kind: 'print' | 'png' | 'json' | 'stl' | 'share' | 'transfer') => {
     setMenu(false);
     keep(p, false); // printing or sharing a pattern you're only looking at doesn't save it
@@ -350,24 +408,33 @@ export function Editor({ id }: { id: string }) {
         {/* desktop/tablet: the full vertical rail. Phones (editor-mobile.css): a bottom bar with the
             `phone` tools + "More"; everything marked tool-x lives in the More sheet instead. */}
         <aside className={'toolbar' + (coach === 'tools' ? ' coach-glow' : '')}>
+          {/* every rail button carries its name; the popover adds what it does and the shortcut */}
           {TOOLS.map((x) => (
             <button key={x.id}
               className={'tool' + (x.phone ? '' : ' tool-x') + (tool === x.id ? ' on' : '') + (x.id === 'pencil' && coach === 'pencil' ? ' coach-glow' : '')}
-              onClick={() => setTool(x.id)} title={`${x.label} (${x.key})`} aria-label={x.short} aria-pressed={tool === x.id}>
+              onClick={() => { setTool(x.id); setPop(null); }} aria-label={`${x.short} (${x.key})`} aria-pressed={tool === x.id}
+              {...popProps(x.label.replace(/ \(.*\)$/, ''), x.desc(false), x.key)}>
               <Icon name={x.icon} size={20} />
+              <span className="tool-name" aria-hidden="true">{x.rail}</span>
               {x.phone && <span className="tool-label">{x.short}</span>}
             </button>
           ))}
-          <button className="tool tool-x" onClick={() => setTextDlg(true)} title={t('ใส่ชื่อ / ข้อความ (T)', 'Name / text (T)')}><Icon name="text" size={20} /></button>
-          <button className="tool tool-x" onClick={() => setResizing(true)} title={t('ขนาดและแบบ', 'Size and model')} aria-label={t('ขนาดและแบบ', 'Size and model')}><Icon name="resize" size={20} /></button>
           <div className="tool-sep" />
-          <button className={'tool tool-x' + (mirrorX ? ' on' : '')} aria-pressed={mirrorX} onClick={() => setMirrorX(!mirrorX)} title={t('สมมาตรซ้าย-ขวา (X)', 'Mirror left-right (X)')}><Icon name="mirrorX" size={20} /></button>
-          <button className={'tool tool-x' + (mirrorY ? ' on' : '')} aria-pressed={mirrorY} onClick={() => setMirrorY(!mirrorY)} title={t('สมมาตรบน-ล่าง (Y)', 'Mirror top-bottom (Y)')}><Icon name="mirrorY" size={20} /></button>
-          <button className={'tool tool-x' + (grid ? ' on' : '')} aria-pressed={grid} onClick={() => setGrid(!grid)} title={t('เส้นตาราง', 'Grid lines')}><Icon name="grid" size={20} /></button>
+          {railExtras.map((x) => (
+            <button key={x.key} className="tool tool-x" onClick={() => { x.onClick(); setPop(null); }}
+              aria-label={x.kbd ? `${x.name} (${x.kbd})` : x.name} {...popProps(x.name, x.desc, x.kbd)}>
+              <Icon name={x.icon} size={20} />
+              <span className="tool-name" aria-hidden="true">{x.rail}</span>
+            </button>
+          ))}
           <div className="tool-sep" />
-          <button className="tool tool-x" onClick={() => canvas.current?.zoomBy(1.25)} title={t('ซูมเข้า (+)', 'Zoom in (+)')}><Icon name="zoomIn" size={20} /></button>
-          <button className="tool tool-x" onClick={() => canvas.current?.zoomBy(0.8)} title={t('ซูมออก (−)', 'Zoom out (−)')}><Icon name="zoomOut" size={20} /></button>
-          <button className="tool tool-x" onClick={() => canvas.current?.fit()} title={t('พอดีจอ (0)', 'Fit to screen (0)')}><Icon name="fit" size={20} /></button>
+          {railToggles.map((x) => (
+            <button key={x.key} className={'tool tool-x' + (x.on ? ' on' : '')} aria-pressed={x.on} onClick={x.onClick}
+              aria-label={x.kbd ? `${x.name} (${x.kbd})` : x.name} {...popProps(x.name, x.desc, x.kbd)}>
+              <Icon name={x.icon} size={20} />
+              <span className="tool-name" aria-hidden="true">{x.rail}</span>
+            </button>
+          ))}
           {/* phones only: opens the sheet; shows the active tool when that tool lives in the sheet */}
           <button className={'tool tool-more' + (sheetTool ? ' on' : '') + (moreOpen ? ' open' : '') + (coach === 'more' ? ' coach-glow' : '')}
             onClick={() => setMoreOpen(!moreOpen)} aria-haspopup="dialog" aria-expanded={moreOpen}
@@ -408,14 +475,16 @@ export function Editor({ id }: { id: string }) {
             onPick={(i) => { setActive(i); setTool('pencil'); }}
             onHover={setHover}
           />
-          {/* phones only: zoom buttons on the canvas (there is no pinch zoom in the editor) */}
+          {/* zoom buttons on the canvas (phones have no pinch zoom in the editor; on desktop they left the rail to make room for names) */}
           <div className="zoom-float">
             <div>
-              <button className="icon-btn bg" onClick={() => canvas.current?.zoomBy(1.25)} title={t('ซูมเข้า', 'Zoom in')} aria-label={t('ซูมเข้า', 'Zoom in')}><Icon name="zoomIn" size={20} /></button>
-              <button className="icon-btn bg" onClick={() => canvas.current?.zoomBy(0.8)} title={t('ซูมออก', 'Zoom out')} aria-label={t('ซูมออก', 'Zoom out')}><Icon name="zoomOut" size={20} /></button>
-              <button className="icon-btn bg" onClick={() => canvas.current?.fit()} title={t('พอดีจอ', 'Fit to screen')} aria-label={t('พอดีจอ', 'Fit to screen')}><Icon name="fit" size={20} /></button>
+              <button className="icon-btn bg" onClick={() => canvas.current?.zoomBy(1.25)} title={t('ซูมเข้า (+)', 'Zoom in (+)')} aria-label={t('ซูมเข้า', 'Zoom in')}><Icon name="zoomIn" size={20} /></button>
+              <button className="icon-btn bg" onClick={() => canvas.current?.zoomBy(0.8)} title={t('ซูมออก (−)', 'Zoom out (−)')} aria-label={t('ซูมออก', 'Zoom out')}><Icon name="zoomOut" size={20} /></button>
+              <button className="icon-btn bg" onClick={() => canvas.current?.fit()} title={t('พอดีจอ (0)', 'Fit to screen (0)')} aria-label={t('พอดีจอ', 'Fit to screen')}><Icon name="fit" size={20} /></button>
             </div>
           </div>
+          {/* what the selected tool does, in one line */}
+          <p className="tool-hint" aria-live="polite"><Icon name={curTool.icon} size={14} /> <b>{curTool.short}</b> <span>{curTool.desc(touch)}</span></p>
           <footer className="status">
             {activeColor && (
               <span className="status-color">
@@ -428,7 +497,6 @@ export function Editor({ id }: { id: string }) {
             <span className="spacer" />
             <span>{stats.total.toLocaleString()} / {stats.holes.toLocaleString()} {t('ช่อง', 'cells')}</span>
             <span>{stats.widthMm.toFixed(0)}×{stats.heightMm.toFixed(0)} {t('มม.', 'mm')}</span>
-            <span className="kbd-hint">{t('คลิกขวา = ลบ', 'Right-click = erase')}</span>
           </footer>
           {toast && <div className="toast">{toast}</div>}
           <EditorTip onTarget={setCoach} />
@@ -467,6 +535,12 @@ export function Editor({ id }: { id: string }) {
           }
         />
       )}
+      {pop && (
+        <div className="tool-pop" role="tooltip" style={{ left: pop.x, top: pop.y }}>
+          <b>{pop.name}{pop.key && <kbd>{pop.key}</kbd>}</b>
+          <span>{pop.desc}</span>
+        </div>
+      )}
       {transfer && <TransferDialog pattern={p} onClose={() => setTransfer(false)} />}
       {order && <OrderRequestDialog pattern={p} onClose={() => setOrder(false)} />}
       {publish && (
@@ -475,11 +549,17 @@ export function Editor({ id }: { id: string }) {
           onPublished={(_, postId) => setPattern((cur) => (cur ? { ...cur, postId } : cur))} />
       )}
       {resizing && (
-        <ResizeDialog pattern={p} onClose={() => setResizing(false)} onApply={(next, keepCopy) => {
+        <ResizeDialog pattern={p} photo={photo} onClose={() => setResizing(false)} onApply={(next, keepCopy, fromPhoto) => {
+          let copied: Promise<void> = Promise.resolve();
           if (keepCopy) {
             const now = Date.now();
-            savePattern({ ...p, id: uid(), postId: undefined, name: p.name + t(' (ขนาดเดิม)', ' (original size)'), createdAt: now, updatedAt: now });
+            const copyId = uid();
+            savePattern({ ...p, id: copyId, postId: undefined, name: p.name + t(' (ขนาดเดิม)', ' (original size)'), createdAt: now, updatedAt: now });
+            // the copy can be made again from the photo too
+            copied = copySourcePhoto(p.id, copyId);
           }
+          // made again from the photo: this is now the conversion later edits are counted from
+          if (fromPhoto && photo) copied.then(() => rememberPhoto(next, photo.blob, photo.opts)).then(reloadPhoto);
           snapshotFull();
           current.current = next;
           setPattern(next);
@@ -506,10 +586,15 @@ export function Editor({ id }: { id: string }) {
         <ImageImportDialog
           pattern={p}
           initialFile={imgImport.file}
+          photo={photo}
           onClose={() => setImgImport(null)}
-          onApply={(cells, palette, summary) => {
+          onResize={() => { setImgImport(null); setResizing(true); }}
+          onApply={(cells, palette, summary, source) => {
             snapshot();
-            setPattern(reconcileProgress({ ...p, cells, palette }, p.cells));
+            const next = reconcileProgress({ ...p, cells, palette }, p.cells);
+            setPattern(next);
+            // keep the photo on this device, so the pattern can be made again from it at another size
+            rememberPhoto(next, source.blob, source.opts).then(reloadPhoto);
             setActive(0);
             setTab('palette');
             setImgImport(null);

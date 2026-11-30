@@ -81,3 +81,6 @@
 
 /* the details panel's entry point */
 .details .resize-btn { align-self: flex-start; margin: 2px 0 4px; }
+
+/* making it again from the photo: what is lost, and how to keep it */
+.rz-photo-warn small { display: block; color: var(--ink-2); line-height: 1.45; margin: 1px 0 3px; }

@@ -266,7 +266,7 @@ function useSections(): Section[] {
       id: 'editor', title: t('เครื่องมือในหน้าออกแบบ', 'Editor tools'), icon: 'pencil',
       body: (
         <>
-          <p>{t('แถบเครื่องมืออยู่ด้านซ้าย (บนมือถืออยู่ด้านซ้ายเช่นกัน ส่วนแผงสีและรายละเอียดอยู่ด้านล่าง)', 'The toolbar is on the left (on phones too; the color and details panels move to the bottom).')}</p>
+          <p>{t('แถบเครื่องมืออยู่ด้านซ้าย ทุกปุ่มมีชื่อกำกับ ชี้ที่ปุ่มเพื่อดูว่าใช้ทำอะไรและคีย์ลัด และแถบใต้ลายจะบอกวิธีใช้เครื่องมือที่เลือกอยู่ · บนมือถือ เครื่องมือหลักอยู่แถบล่าง ที่เหลืออยู่ในปุ่ม “เพิ่มเติม”', 'The toolbar is on the left. Every button is named; point at one to see what it does and its shortcut, and the line under the pattern explains the selected tool. On phones the main tools are in the bottom bar and the rest are under “More”.')}</p>
           <div className="guide-table">
             {TOOLS.map((tool) => (
               <div key={tool.key} className="guide-row">
@@ -280,6 +280,7 @@ function useSections(): Section[] {
             <>
               <ul>
                 <li><b>สมมาตร</b> <Icon name="mirrorX" size={15} /> <Icon name="mirrorY" size={15} /> วาดข้างหนึ่ง อีกข้างจะสะท้อนตามอัตโนมัติ</li>
+                <li><b>ขนาดและแบบ</b> <Icon name="resize" size={15} /> ย่อ/ขยายลาย เปลี่ยนผ้า หรือย้ายไปชิ้นงานแบบอื่น ลายที่สร้างจากรูปเลือก “แปลงจากรูปต้นฉบับใหม่” ได้ ลายจะคมกว่าการย่อ/ขยาย</li>
                 <li><b>มุมมอง</b> “ฝีเข็ม” (ดูเหมือนปักจริง) “สี” (สีเรียบ) และ “สัญลักษณ์” (สำหรับพิมพ์ขาวดำ)</li>
                 <li><b>ซูม</b> ใช้ปุ่มซูม ล้อเมาส์ หรือหยิกนิ้วบนทัชแพด · บนมือถือ/แท็บเล็ต หยิกสองนิ้วเพื่อซูม และลากสองนิ้วเพื่อเลื่อน · <b>สามเหลี่ยมสีแดง</b>ที่ขอบบอกจุดกึ่งกลางของลาย</li>
                 <li><b>เลิกทำ/ทำซ้ำ</b> ด้วยปุ่มลูกศรด้านบน หรือ <Kbd>Ctrl/⌘ + Z</Kbd></li>
@@ -290,6 +291,7 @@ function useSections(): Section[] {
             <>
               <ul>
                 <li><b>Mirror</b> <Icon name="mirrorX" size={15} /> <Icon name="mirrorY" size={15} /> Draw on one side and the other side mirrors it automatically.</li>
+                <li><b>Size and model</b> <Icon name="resize" size={15} /> Make the pattern bigger or smaller, change fabric, or move it to another model. A pattern made from a photo can be “made again from the photo”, which is sharper than resizing the stitches.</li>
                 <li><b>Views</b> “Stitches” (looks like real stitching), “Color” (flat color) and “Symbols” (for black-and-white printing).</li>
                 <li><b>Zoom</b> with the zoom buttons, the mouse wheel, or a pinch on the touchpad · on phones and tablets, pinch with two fingers to zoom and drag with two to move · the <b>red triangles</b> on the edges mark the center of the pattern.</li>
                 <li><b>Undo/Redo</b> with the arrow buttons at the top, or <Kbd>Ctrl/⌘ + Z</Kbd>.</li>
@@ -337,6 +339,7 @@ function useSections(): Section[] {
             <li><b>ลดจุดเดี่ยวๆ</b> แทนที่ฝีเข็มที่อยู่โดดเดี่ยวด้วยสีรอบข้าง ทำให้ปักง่ายขึ้น</li>
           </ul>
           <Tip>รูปการ์ตูน โลโก้ หรือรูปที่พื้นหลังเรียบ/โปร่งใส จะได้ผลดีที่สุด ถ้าไม่ชอบผลลัพธ์ กดเลิกทำได้ทันที</Tip>
+          <p><b>อยากได้ลายใหญ่หรือเล็กลงทีหลัง?</b> รูปที่ใช้สร้างลายจะเก็บไว้ในเบราว์เซอร์บนเครื่องนี้ กด <b>“ขนาดและแบบ”</b> เลือกขนาดใหม่ แล้วเลือก <b>“แปลงจากรูปต้นฉบับใหม่”</b> ถ้าแก้ลายไปแล้ว ระบบจะบอกว่ามีกี่ช่องที่จะหายไป และกดเลิกทำได้ ส่วนการกด “รูปภาพ → ลาย” อีกครั้งจะเปิดรูปเดิมพร้อมตั้งค่าเดิมให้ปรับต่อ</p>
         </>,
         <>
           <p>Press the <b>“Image → pattern”</b> button at the top of the editor, drag an image onto the pattern, or press <Kbd>Ctrl/⌘ + V</Kbd> to paste a copied image.</p>
@@ -348,6 +351,7 @@ function useSections(): Section[] {
             <li><b>Remove stray single stitches</b> Replaces isolated single stitches with the surrounding color, making it easier to stitch.</li>
           </ul>
           <Tip>Cartoons, logos and images with a plain or transparent background work best. Don’t like the result? Just press Undo.</Tip>
+          <p><b>Want it bigger or smaller later?</b> The photo is kept in this browser on this device. Open <b>“Size and model”</b>, pick the new size and choose <b>“Make it again from the photo”</b>. If you’ve edited the pattern, it tells you how many cells will be lost, and you can undo. Pressing “Image → pattern” again opens the same photo with the same settings.</p>
         </>,
       ),
     },

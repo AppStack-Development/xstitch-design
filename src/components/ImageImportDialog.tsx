@@ -7,16 +7,26 @@ import { Icon } from './Icon';
 import { t } from '../lib/i18n';
 import { DefaultTag, FieldHead } from './DefaultTag';
 import { ownsThread, useStash } from '../lib/stash';
+import { changesSince, type SourcePhoto } from '../lib/sourcePhoto';
 
 interface Props {
   pattern: Pattern;
   initialFile?: File | null;
-  onApply: (cells: number[], palette: ThreadColor[], summary: string) => void;
+  /** the photo this pattern was made from (kept on this device): opens with it and its settings */
+  photo?: SourcePhoto | null;
+  /** `source`: the photo and settings used, so the pattern can be made again from them later */
+  onApply: (cells: number[], palette: ThreadColor[], summary: string, source: { blob: Blob; opts: ImportOpts }) => void;
   onClose: () => void;
+  /** "change the grid size" link: closes this and opens Size and model */
+  onResize?: () => void;
 }
 
-export function ImageImportDialog({ pattern, initialFile, onApply, onClose }: Props) {
+export function ImageImportDialog({ pattern, initialFile, photo, onApply, onClose, onResize }: Props) {
   const [src, setSrc] = useState<SourceImage | null>(null);
+  /** the image file in use (kept with the pattern on apply) */
+  const [blob, setBlob] = useState<Blob | null>(null);
+  /** showing the pattern's own photo, with the settings it was made with */
+  const [fromSaved, setFromSaved] = useState(false);
   const [srcUrl, setSrcUrl] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -42,14 +52,18 @@ export function ImageImportDialog({ pattern, initialFile, onApply, onClose }: Pr
   const bgChanged = (!!src?.bg && opts.skipBackground !== autoSkip) || opts.bgTolerance !== DEFAULT_IMPORT.bgTolerance || opts.cleanup !== DEFAULT_IMPORT.cleanup;
   const applyChanged = opts.keepExisting !== DEFAULT_IMPORT.keepExisting || opts.pruneUnused !== DEFAULT_IMPORT.pruneUnused;
 
-  const open = async (f: File) => {
+  const open = async (f: Blob, saved?: ImportOpts) => {
     setErr('');
     setBusy(true);
     try {
       const s = await loadSourceImage(f);
       setSrc((old) => { old?.bitmap.close(); return s; });
       setSrcUrl((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(f); });
-      setOpts((o) => ({ ...o, skipBackground: !!s.bg || s.hasAlpha, offsetX: 0, offsetY: 0, scale: 1 }));
+      setBlob(f);
+      setFromSaved(!!saved);
+      // the pattern's own photo comes back with the settings it was made with (but never on top of what's there)
+      setOpts((o) => (saved ? { ...DEFAULT_IMPORT, ...saved, keepExisting: false }
+        : { ...o, skipBackground: !!s.bg || s.hasAlpha, offsetX: 0, offsetY: 0, scale: 1 }));
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -57,7 +71,21 @@ export function ImageImportDialog({ pattern, initialFile, onApply, onClose }: Pr
     }
   };
 
-  useEffect(() => { if (initialFile) open(initialFile); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (initialFile) open(initialFile);
+    else if (photo) open(photo.blob, photo.opts);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // what applying would replace: edits made since the photo was last converted, or a hand-made design
+  const loss = useMemo(() => {
+    if (opts.keepExisting) return null;
+    const stitched = pattern.cells.filter((c, i) => c >= 0 && pattern.mask[i] === '2').length;
+    if (!stitched) return null;
+    const edits = photo ? changesSince(photo, pattern) : null;
+    const done = pattern.progress?.done.split('').filter((c) => c === '1').length ?? 0;
+    if (photo && edits === 0 && !done) return null;
+    return { stitched, edits: photo ? edits : undefined, done };
+  }, [opts.keepExisting, pattern, photo]);
   useEffect(() => () => { if (srcUrl) URL.revokeObjectURL(srcUrl); }, [srcUrl]);
 
   // live preview (debounced)
@@ -135,6 +163,7 @@ export function ImageImportDialog({ pattern, initialFile, onApply, onClose }: Pr
               <div className="src-row">
                 <img src={srcUrl} alt={t('รูปต้นฉบับ', 'Original image')} className="src-img" />
                 <div>
+                  {fromSaved && <small className="src-saved"><Icon name="check" size={13} /> {t('รูปที่ใช้สร้างลายนี้ · ตั้งค่าเดิม', 'The photo this pattern was made from · same settings')}</small>}
                   <small className="muted">{src.width}×{src.height} px</small>
                   <button className="btn sm" onClick={() => fileRef.current?.click()}><Icon name="upload" size={14} /> {t('เปลี่ยนรูป', 'Change image')}</button>
                 </div>
@@ -193,6 +222,10 @@ export function ImageImportDialog({ pattern, initialFile, onApply, onClose }: Pr
                 <label><FieldHead label={<>{t('ขนาดรูป:', 'Image size:')} <b>{Math.round(opts.scale * 100)}%</b></>}><DefaultTag value={opts.scale} def={DEFAULT_IMPORT.scale} onReset={reset('scale')} /></FieldHead>
                   <input type="range" min={0.3} max={2} step={0.05} value={opts.scale} onChange={(e) => set({ scale: +e.target.value })} />
                 </label>
+                <p className="hint">
+                  {t(`ขนาดรูปในตาราง ${pattern.cols} × ${pattern.rows} ช่อง`, `Picture size inside the ${pattern.cols} × ${pattern.rows} grid`)}
+                  {onResize && <>{' · '}<button type="button" className="link-btn inline" onClick={onResize}>{t('อยากได้ลายใหญ่หรือเล็กลง? เปลี่ยนขนาดตาราง', 'Want a bigger or smaller pattern? Change the grid size')}</button></>}
+                </p>
                 <div className="row2">
                   <label><FieldHead label={t('เลื่อนซ้าย-ขวา', 'Move left-right')}><DefaultTag value={opts.offsetX} def={DEFAULT_IMPORT.offsetX} reason={t('กึ่งกลาง', 'centered')} onReset={reset('offsetX')} /></FieldHead>
                     <input type="range" min={-0.5} max={0.5} step={0.01} value={opts.offsetX} onChange={(e) => set({ offsetX: +e.target.value })} />
@@ -280,11 +313,26 @@ export function ImageImportDialog({ pattern, initialFile, onApply, onClose }: Pr
           {src && more && atTop && (
             <button type="button" className="more-cue" onClick={scrollMore}>{t('มีตัวเลือกเพิ่มเติมด้านล่าง', 'More options below')} ↓</button>
           )}
-          <span className="hint hide-xs">{t('ปรับรายละเอียดต่อได้ด้วยเครื่องมือวาด และกดเลิกทำ (Ctrl/⌘+Z) ได้หากไม่ชอบ', 'Refine it with the drawing tools afterwards, or undo (Ctrl/⌘+Z) if you don’t like it')}</span>
+          {src && loss ? (
+            <span className="imp-loss" role="status">
+              <Icon name="info" size={15} />
+              <span>
+                {loss.edits === undefined
+                  ? t(`ลายเดิม ${loss.stitched.toLocaleString()} ฝีเข็มจะถูกแทนที่`, `The current ${loss.stitched.toLocaleString()} stitches will be replaced`)
+                  : loss.edits === null
+                    ? t('งานที่แก้ไว้หลังแปลงจากรูปจะถูกแทนที่', 'What you changed since the photo was converted will be replaced')
+                    : loss.edits > 0 && t(`งานที่แก้ไว้หลังแปลงจากรูป ${loss.edits.toLocaleString()} ช่องจะถูกแทนที่`, `${loss.edits.toLocaleString()} cells you changed since the conversion will be replaced`)}
+                {loss.done > 0 && <>{(loss.edits === undefined || loss.edits !== 0) && ' · '}{t('ช่องที่ติ๊กว่าปักแล้วอาจถูกล้าง', 'stitched marks may be cleared')}</>}
+                {' · '}{t('กดเลิกทำได้', 'you can undo')}
+              </span>
+            </span>
+          ) : (
+            <span className="hint hide-xs">{t('ปรับรายละเอียดต่อได้ด้วยเครื่องมือวาด และกดเลิกทำ (Ctrl/⌘+Z) ได้หากไม่ชอบ', 'Refine it with the drawing tools afterwards, or undo (Ctrl/⌘+Z) if you don’t like it')}</span>
+          )}
           <div className="spacer" />
           <button className="btn ghost" onClick={onClose}>{t('ยกเลิก', 'Cancel')}</button>
           <button className="btn primary" disabled={!result || !result.stitched}
-            onClick={() => result && onApply(result.cells, result.palette, t(`นำเข้ารูปแล้ว: ${result.colorsUsed} สี, ${result.stitched.toLocaleString()} ฝีเข็ม`, `Image imported: ${result.colorsUsed} ${result.colorsUsed === 1 ? 'color' : 'colors'}, ${result.stitched.toLocaleString()} ${result.stitched === 1 ? 'stitch' : 'stitches'}`))}>
+            onClick={() => result && blob && onApply(result.cells, result.palette, t(`นำเข้ารูปแล้ว: ${result.colorsUsed} สี, ${result.stitched.toLocaleString()} ฝีเข็ม`, `Image imported: ${result.colorsUsed} ${result.colorsUsed === 1 ? 'color' : 'colors'}, ${result.stitched.toLocaleString()} ${result.stitched === 1 ? 'stitch' : 'stitches'}`), { blob, opts: convOpts })}>
             <Icon name="check" size={16} /> {t('ใช้ลายนี้', 'Use pattern')}
           </button>
         </footer>

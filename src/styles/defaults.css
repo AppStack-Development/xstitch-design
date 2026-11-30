@@ -76,3 +76,12 @@ details.imp-sec > summary:focus-visible { outline: 2px solid #243b6b55; outline-
   /* keep the preview from filling the whole screen so the options peek out below it */
   .modal.import .import-canvas canvas { width: auto !important; max-height: 42vh; max-height: 42dvh; }
 }
+
+/* image-to-pattern: the pattern's own photo, and what applying would replace */
+.src-saved { display: inline-flex; align-items: center; gap: 4px; color: var(--ok, #2f7a4d); font-weight: 600; }
+.imp-loss { display: flex; align-items: flex-start; gap: 6px; font-size: 12.5px; line-height: 1.45; color: #8a5a00; max-width: 460px; }
+.imp-loss svg { flex-shrink: 0; margin-top: 2px; }
+@media (max-width: 900px) {
+  .modal.import .modal-foot { flex-wrap: wrap; }
+  .modal.import .imp-loss { flex: 1 1 100%; max-width: none; }
+}

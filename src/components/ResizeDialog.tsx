@@ -8,12 +8,18 @@ import { fabricDef, fabricLabel, fabricOf, fabricPatch } from '../lib/fabrics';
 import { Thumb } from './Thumb';
 import { Icon } from './Icon';
 import { t } from '../lib/i18n';
+import { convertImage, loadSourceImage, type SourceImage } from '../lib/imageImport';
+import { changesSince, type SourcePhoto } from '../lib/sourcePhoto';
 
 /**
  * "Size and model": resize the pattern, or move it onto another model, and choose what happens to the
  * design (scale it, keep it at its size and cut what falls off, or start fresh). Fabric patterns can also
  * change fabric count, which changes the finished size without touching a single stitch.
+ *
+ * A pattern made from a photo kept on this device (lib/sourcePhoto.ts) can also be made again from that
+ * photo at the new size ('photo'): much sharper than resampling stitches, but edits made since are lost.
  */
+type Mode = FitMode | 'photo';
 type Kind = { kind: 'free' } | { kind: 'tpl'; def: TemplateDef } | { kind: 'fixed' };
 
 /** the fabrics offered as quick chips; "ผ้าอื่น…" opens the full picker */
@@ -47,9 +53,18 @@ function SizeBox({ value, step, onCommit, label }: { value: number; step: number
   );
 }
 
-export function ResizeDialog({ pattern: p, onApply, onClose }: {
-  pattern: Pattern; onApply: (next: Pattern, keepCopy: boolean) => void; onClose: () => void;
+export function ResizeDialog({ pattern: p, photo, onApply, onClose }: {
+  pattern: Pattern;
+  /** the photo this pattern was made from, if this device has it */
+  photo?: SourcePhoto | null;
+  /** `fromPhoto`: the design was made again from the photo */
+  onApply: (next: Pattern, keepCopy: boolean, fromPhoto: boolean) => void;
+  onClose: () => void;
 }) {
+  /** stitches changed since the photo was converted: 0 none, null unknown (resized since) */
+  const edits = useMemo(() => (photo ? changesSince(photo, p) : 0), [photo, p]);
+  // untouched since the photo: redoing from it loses nothing and looks best, so it is the default
+  const startMode: Mode = photo && edits === 0 ? 'photo' : 'scale';
   const [tab, setTab] = useState<'size' | 'model'>('size');
   const [kind, setKind] = useState<Kind>(() => startKind(p));
   const [dims, setDims] = useState(() => {
@@ -63,7 +78,7 @@ export function ResizeDialog({ pattern: p, onApply, onClose }: {
   });
   const [moreFabrics, setMoreFabrics] = useState(false);
   const [lock, setLock] = useState(true);
-  const [mode, setMode] = useState<FitMode>('scale');
+  const [mode, setMode] = useState<Mode>(startMode);
   // keep mode: one of the 9 anchors, or (null) a position set by dragging / the arrows
   const [anchor, setAnchor] = useState<number | null>(4);
   const [free, setFree] = useState<Place>({ x: 0, y: 0 });
@@ -119,12 +134,38 @@ export function ResizeDialog({ pattern: p, onApply, onClose }: {
 
   const sameGrid = target.cols === p.cols && target.rows === p.rows && target.mask === p.mask && target.templateId === p.templateId;
   const at = useMemo(() => (anchor !== null ? anchorAt(anchor, p, target) : clampPlace(free, p, target)), [anchor, free, p, target]);
-  const plan = useMemo(() => (sameGrid ? null : planFit(p, target, mode, at, carry)), [sameGrid, p, target, mode, at, carry]);
-  const carryable = !!plan && canCarry(p, target, mode);
-  const dropped = plan ? droppedColors(p, plan) : 0;
-  const next: Pattern = plan
-    ? applyFit(p, target, plan, dropColors)
+  const fromPhoto = mode === 'photo';
+  const fit: FitMode = fromPhoto ? 'clear' : mode;
+  const plan = useMemo(() => (sameGrid ? null : planFit(p, target, fit, at, carry)), [sameGrid, p, target, fit, at, carry]);
+  const carryable = !!plan && !fromPhoto && canCarry(p, target, fit);
+  const dropped = plan && !fromPhoto ? droppedColors(p, plan) : 0;
+
+  // photo mode: the photo is opened once, then converted onto the new grid (debounced while sizes change)
+  const [img, setImg] = useState<SourceImage | null>(null);
+  useEffect(() => {
+    if (!photo) return;
+    let gone = false, got: SourceImage | null = null;
+    loadSourceImage(photo.blob).then((s) => { got = s; if (gone) s.bitmap.close(); else setImg(s); }).catch(() => {});
+    return () => { gone = true; got?.bitmap.close(); };
+  }, [photo]);
+  const [redo, setRedo] = useState<{ cells: number[]; palette: Pattern['palette'] } | null>(null);
+  useEffect(() => {
+    setRedo(null);
+    if (!fromPhoto || !img || !photo || sameGrid) return;
+    const id = setTimeout(() => {
+      const empty: Pattern = { ...p, cols: target.cols, rows: target.rows, mask: target.mask, cells: new Array(target.cols * target.rows).fill(-1) };
+      const r = convertImage(img, empty, photo.opts);
+      setRedo({ cells: r.cells, palette: r.palette });
+    }, 120);
+    return () => clearTimeout(id);
+  }, [fromPhoto, img, photo, sameGrid, target, p]);
+
+  const fitted: Pattern = plan
+    ? applyFit(p, target, plan, dropColors && !fromPhoto)
     : { ...p, pitchMm: target.pitchMm, details: { ...p.details, ...target.details }, updatedAt: Date.now() };
+  const next: Pattern = plan && fromPhoto && redo ? { ...fitted, cells: redo.cells, palette: redo.palette, progress: undefined } : fitted;
+  const waiting = !!plan && fromPhoto && !redo;
+  const stitchesNow = next.cells.filter((c, i) => c >= 0 && next.mask[i] === '2').length;
   const changed = !sameGrid || Math.abs(target.pitchMm - p.pitchMm) > 0.001 || fabChanged;
 
   const cm = (cells: number, pitch = target.pitchMm) => (cells * pitch) / 10;
@@ -139,7 +180,7 @@ export function ResizeDialog({ pattern: p, onApply, onClose }: {
   const toCells = (v: number) => (unit === 'cells' ? v : (v * 10) / target.pitchMm);
   const pickModel = (k: Kind) => {
     setKind(k);
-    setMode('scale');
+    setMode(startMode);
     setAnchor(4);
     if (k.kind === 'tpl') setDims({ w: k.def.w, h: k.def.h });
     else if (k.kind === 'free') setDims({ w: p.cols, h: p.rows });
@@ -270,10 +311,13 @@ export function ResizeDialog({ pattern: p, onApply, onClose }: {
                 <h4>{t('ลายที่ทำไว้', 'Your design')}</h4>
                 <div className="rz-modes" role="radiogroup">
                   {([
-                    ['scale', t('ย่อ/ขยายลายตาม', 'Scale to fit'), t('ลายปรับสัดส่วนให้พอดีพื้นที่ใหม่', 'The design is resized to the new grid')],
+                    ...(photo ? [['photo', t('แปลงจากรูปต้นฉบับใหม่', 'Make it again from the photo'), t('ใช้รูปที่สร้างลายนี้ แปลงใหม่ในขนาดนี้ ได้ลายคมที่สุด แต่งานที่แก้ไว้จะไม่ตามมา', 'Converts the photo this pattern came from at the new size: the sharpest result, but your edits don’t come along')]] : []),
+                    ['scale', t('ย่อ/ขยายลายตาม', 'Scale to fit'), photo
+                      ? t('ย่อ/ขยายจากลายที่มีอยู่ เก็บงานที่แก้ไว้ แต่รายละเอียดอาจลดลง', 'Resizes the stitches you have: keeps your edits, but detail may drop')
+                      : t('ลายปรับสัดส่วนให้พอดีพื้นที่ใหม่', 'The design is resized to the new grid')],
                     ['keep', t('คงขนาดเดิม', 'Keep its size'), t('ฝีเข็มเท่าเดิม เลือกตำแหน่งวาง ส่วนที่เกินขอบถูกตัด', 'Same stitches, placed where you choose; anything past the edge is cut')],
                     ['clear', t('เริ่มใหม่', 'Start fresh'), t('ตารางว่าง เก็บชุดสีด้ายเดิมไว้', 'An empty grid; your thread colours stay')],
-                  ] as [FitMode, string, string][]).map(([m, title, sub]) => (
+                  ] as [Mode, string, string][]).map(([m, title, sub]) => (
                     <label key={m} className={'rz-mode' + (mode === m ? ' on' : '')}>
                       <input type="radio" name="rz-mode" checked={mode === m} onChange={() => setMode(m)} />
                       <span>
@@ -328,8 +372,18 @@ export function ResizeDialog({ pattern: p, onApply, onClose }: {
             <div className="rz-stats">
               <div>{t('แบบ', 'Model')}: <b>{modelName}</b></div>
               <div>{t('ขนาดจริง', 'Finished size')} <b>{cm(next.cols).toFixed(1)} × {cm(next.rows).toFixed(1)} {t('ซม.', 'cm')}</b> ({t('เดิม', 'was')} {cm(p.cols, p.pitchMm).toFixed(1)} × {cm(p.rows, p.pitchMm).toFixed(1)})</div>
-              <div>{t('ฝีเข็ม', 'Stitches')} <b>{(plan ? plan.kept : p.cells.filter((c) => c >= 0).length).toLocaleString()}</b>{plan && <> ({t('เดิม', 'was')} {plan.total.toLocaleString()})</>}</div>
-              {plan && plan.lost > 0 && mode !== 'clear' && <div className="warn">{t(`ฝีเข็มที่จะหายไป ${plan.lost.toLocaleString()} ช่อง (ตกนอกขอบหรือนอกรูปทรง)`, `${plan.lost.toLocaleString()} stitches will be lost (off the edge or outside the shape)`)}</div>}
+              <div>{t('ฝีเข็ม', 'Stitches')} <b>{waiting ? '…' : (plan && !fromPhoto ? plan.kept : stitchesNow).toLocaleString()}</b>{plan && <> ({t('เดิม', 'was')} {plan.total.toLocaleString()})</>}</div>
+              {plan && fromPhoto && (
+                edits === 0
+                  ? <div className="ok">{t('ยังไม่ได้แก้ลายหลังแปลงจากรูป จึงไม่มีงานที่หายไป', 'Nothing was changed since the photo was converted, so nothing is lost')}</div>
+                  : <div className="warn rz-photo-warn">
+                    {edits === null
+                      ? t('ลายนี้ถูกปรับหลังแปลงจากรูป งานที่แก้ไว้จะไม่ตามมา', 'This pattern was changed after the photo was converted; those changes won’t come along')
+                      : t(`งานที่แก้ไว้หลังแปลงจากรูป ${edits.toLocaleString()} ช่องจะหายไป`, `${edits.toLocaleString()} cells you changed since the conversion will be lost`)}
+                    <small>{t('อยากเก็บไว้? ติ๊ก “เก็บลายเดิมไว้เป็นสำเนา” ด้านล่าง หรือกดเลิกทำทีหลังก็ได้', 'Want to keep them? Tick “Keep the original as a copy” below, or undo afterwards')}</small>
+                  </div>
+              )}
+              {plan && plan.lost > 0 && mode !== 'clear' && !fromPhoto && <div className="warn">{t(`ฝีเข็มที่จะหายไป ${plan.lost.toLocaleString()} ช่อง (ตกนอกขอบหรือนอกรูปทรง)`, `${plan.lost.toLocaleString()} stitches will be lost (off the edge or outside the shape)`)}</div>}
               {shrunk && <div className="warn">{t('ย่อเล็กลงมาก รายละเอียดเล็กๆ อาจหาย', 'Shrunk a lot: small details may be lost')}</div>}
               {done > 0 && (!plan
                 ? <div className="ok">{t('ความคืบหน้าการปักเก็บไว้ครบ', 'Your stitching progress is kept')}</div>
@@ -347,7 +401,7 @@ export function ResizeDialog({ pattern: p, onApply, onClose }: {
                       </span>
                     </label>
                   )
-                  : <div className="warn">{mode === 'clear'
+                  : <div className="warn">{mode === 'clear' || fromPhoto
                     ? t(`ความคืบหน้าการปัก ${done.toLocaleString()} ช่อง (${pct(done)}%) จะถูกล้าง`, `Your stitching progress (${done.toLocaleString()} cells, ${pct(done)}%) will be cleared`)
                     : t(`ย่อลายแล้วหลายช่องรวมเป็นช่องเดียว นับช่องที่ปักแล้วต่อไม่ได้ ความคืบหน้า ${done.toLocaleString()} ช่อง (${pct(done)}%) จะถูกล้าง`, `Shrinking merges cells, so stitched cells can't carry over: your progress (${done.toLocaleString()} cells, ${pct(done)}%) will be cleared`)}</div>)}
               {fabChanged && <div>{t('ผ้า', 'Fabric')} <b>{fabricLabel({ fabric: fab.fabric, aidaCount: fab.count, over: fab.over })}</b></div>}
@@ -365,7 +419,7 @@ export function ResizeDialog({ pattern: p, onApply, onClose }: {
         <footer className="modal-foot rz-foot">
           <label className="check"><input type="checkbox" checked={keepCopy} onChange={(e) => setKeepCopy(e.target.checked)} /><span>{t('เก็บลายเดิมไว้เป็นสำเนา', 'Keep the original as a copy')}</span></label>
           <button className="btn" onClick={onClose}>{t('ยกเลิก', 'Cancel')}</button>
-          <button className="btn primary" disabled={!changed} onClick={() => onApply(next, keepCopy)}>
+          <button className="btn primary" disabled={!changed || waiting} onClick={() => onApply(next, keepCopy, !!plan && fromPhoto)}>
             {!plan && changed ? t('ใช้ผ้านี้', 'Use this fabric') : tab === 'model' ? t('ใช้แบบนี้', 'Use this model') : t('ใช้ขนาดนี้', 'Use this size')}
           </button>
         </footer>

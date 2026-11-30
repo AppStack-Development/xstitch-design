@@ -89,6 +89,6 @@ export function saveDraft(p: Pattern): boolean {
 
 /** "Don't keep": take it back out of "My patterns" and keep working on it as a draft. */
 export function unkeep(p: Pattern) {
-  deletePattern(p.id);
+  deletePattern(p.id, { keepPhoto: true });
   putDraft(p, { declined: true });
 }

@@ -1,0 +1,66 @@
+/* Editor tools people can find: a name under every rail button (desktop), a popover saying what the
+   button does and its shortcut, and a hint line for the selected tool. Loaded after editor-mobile.css. */
+
+.tool-name { display: none; }
+
+@media (min-width: 901px) {
+  .editor-main { grid-template-columns: 68px 1fr 340px; }
+  .toolbar { gap: 2px; padding: 8px 0; }
+  .toolbar .tool {
+    width: 60px; height: auto; min-height: 46px; padding: 5px 2px 4px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  }
+  .tool-name {
+    display: block; max-width: 100%; font-size: 10.5px; line-height: 1.2; font-weight: 500;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .toolbar .tool-sep { width: 40px; margin: 5px 0; }
+  .toolbar .tool.tool-more { display: none; } /* phones only */
+
+  /* zoom moved out of the rail onto the canvas corner, as on phones */
+  .zoom-float { display: block; position: relative; height: 0; z-index: 4; }
+  .zoom-float > div { position: absolute; right: 12px; bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .zoom-float .icon-btn { width: 36px; height: 36px; border-radius: 10px; box-shadow: var(--shadow); }
+}
+/* laptops: a little tighter so every button still fits without scrolling */
+@media (min-width: 901px) and (max-height: 860px) {
+  .toolbar .tool { width: 60px; height: auto; min-height: 40px; padding: 3px 2px; gap: 2px; }
+  .toolbar .tool-sep { margin: 3px 0; }
+}
+/* very short windows: icons only (the popover still names them) */
+@media (min-width: 901px) and (max-height: 640px) {
+  .editor-main { grid-template-columns: 56px 1fr 340px; }
+  .toolbar .tool { width: 36px; min-height: 0; height: 34px; padding: 0; }
+  .tool-name { display: none; }
+}
+
+/* the popover beside a rail button */
+.tool-pop {
+  position: fixed; z-index: 60; transform: translateY(-50%); max-width: 270px; pointer-events: none;
+  display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 9px;
+  border-radius: 10px; background: var(--ink); color: #fff; box-shadow: 0 8px 24px #1f2a4433;
+  font-size: 12.5px; line-height: 1.45; animation: tool-pop-in .12s ease-out;
+}
+.tool-pop::before {
+  content: ''; position: absolute; right: 100%; top: 50%; margin-top: -6px;
+  border: 6px solid transparent; border-right-color: var(--ink);
+}
+.tool-pop b { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; }
+.tool-pop kbd { font: inherit; font-size: 11px; font-weight: 500; padding: 0 6px; border-radius: 4px; background: #ffffff26; }
+.tool-pop span { color: #ffffffd9; }
+@keyframes tool-pop-in { from { opacity: 0; transform: translate(-4px, -50%); } }
+@media (prefers-reduced-motion: reduce) { .tool-pop { animation: none; } }
+
+/* one line under the canvas: what the selected tool does */
+.tool-hint {
+  display: flex; align-items: center; gap: 6px; margin: 0; padding: 5px 14px;
+  background: var(--paper); border-top: 1px solid var(--line);
+  font-size: 12.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden;
+}
+.tool-hint svg { flex-shrink: 0; color: var(--brand); }
+.tool-hint b { flex-shrink: 0; color: var(--ink); font-weight: 600; }
+.tool-hint span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 900px) {
+  .tool-hint { padding: 4px 10px; font-size: 12px; white-space: normal; line-height: 1.4; }
+  .tool-hint span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}

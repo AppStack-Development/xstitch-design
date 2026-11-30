@@ -30,7 +30,7 @@ export function Privacy() {
       <main className="privacy-main">
         <article className="privacy-doc">
           <h1>{t('นโยบายความเป็นส่วนตัว', 'Privacy notice')}</h1>
-          <p className="hint">{t('ปรับปรุงล่าสุด 22 พ.ย. 2569', 'Last updated 22 Nov 2026')}</p>
+          <p className="hint">{t('ปรับปรุงล่าสุด 29 พ.ย. 2569', 'Last updated 29 Nov 2026')}</p>
           <p className="privacy-lead">{t(
             'ประกาศนี้อธิบายว่าเราเก็บและใช้ข้อมูลส่วนบุคคลของคุณอย่างไร ตามพระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 (PDPA) สรุปสั้น ๆ: ถ้าไม่เข้าสู่ระบบ เราไม่เก็บข้อมูลส่วนบุคคลของคุณ นอกจากข้อความที่คุณเลือกส่งมาเอง และเรานับสถิติการใช้งานแบบไม่ระบุตัวตน',
             'This notice explains how we collect and use your personal data, in line with Thailand’s Personal Data Protection Act (PDPA). In short: if you don’t sign in, we don’t collect personal data about you, except feedback you choose to send us; we also count anonymous usage statistics.',
@@ -44,6 +44,8 @@ export function Privacy() {
           <Sec title={t('ใช้งานโดยไม่มีบัญชี', 'Using it without an account')}>
             <p>{t('บัญชีเป็นตัวเลือกเสริม ถ้าไม่เข้าสู่ระบบ ลาย ความคืบหน้า และรายการด้ายทั้งหมดจะเก็บไว้ในเบราว์เซอร์บนเครื่องของคุณเท่านั้น ไม่ถูกส่งมาที่เรา',
               'Accounts are optional. If you don’t sign in, your patterns, progress and thread list stay only in the browser on your device and are never sent to us.')}</p>
+            <p>{t('รูปที่คุณใช้สร้างลาย เก็บไว้ในเบราว์เซอร์บนเครื่องนี้เท่านั้น เพื่อให้สร้างลายใหม่จากรูปเดิมในขนาดอื่นได้ รูปนี้ไม่ถูกส่งมาที่เรา แม้เข้าสู่ระบบ และไม่อยู่ในลิงก์แชร์หรือแกลเลอรี ลบลายเมื่อไร รูปก็ถูกลบไปด้วย',
+              'The photo you make a pattern from is kept only in the browser on this device, so the pattern can be made again from it at another size. It is never sent to us, even when you’re signed in, and is not part of share links or the gallery. Deleting the pattern deletes the photo too.')}</p>
           </Sec>
 
           <Sec title={t('สถิติการใช้งาน (ไม่ระบุตัวตน)', 'Usage statistics (anonymous)')}>

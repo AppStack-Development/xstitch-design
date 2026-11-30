@@ -1,5 +1,6 @@
 import type { Pattern } from '../types';
 import { normalizePattern } from './pattern';
+import { deleteSourcePhoto } from './sourcePhoto';
 
 const PREFIX = 'sbs:p:';
 
@@ -47,11 +48,14 @@ export function savePattern(p: Pattern, opts: { silent?: boolean } = {}): boolea
   return true;
 }
 
-export function deletePattern(id: string, opts: { silent?: boolean } = {}) {
+/** `keepPhoto`: the pattern only moves back to being a draft ("Don't keep"), so its source photo stays */
+export function deletePattern(id: string, opts: { silent?: boolean; keepPhoto?: boolean } = {}) {
   try {
     localStorage.removeItem(PREFIX + id);
   } catch {
     return;
   }
+  // the photo it was made from goes with it
+  if (!opts.keepPhoto) deleteSourcePhoto(id);
   if (!opts.silent) window.dispatchEvent(new CustomEvent(PATTERN_CHANGE, { detail: { id, deleted: true } }));
 }

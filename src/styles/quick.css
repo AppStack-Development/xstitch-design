@@ -115,3 +115,7 @@
   .qc-variant-thumb { width: 120px; height: 130px; padding: 6px; }
   .qc-variant-thumb canvas { max-height: 116px; }
 }
+
+/* results: fabric size switch next to the picture size */
+.qc-inline .seg button { padding: 5px 10px; font-size: 13px; white-space: nowrap; }
+.qc-size { margin: -4px 0 2px; }

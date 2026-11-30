@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Pattern } from '../types';
 import { TEMPLATES, freeMask, modelOf, type TemplateDef } from '../lib/templates';
 import { createPattern } from '../lib/pattern';
-import { DEFAULT_IMPORT, convertImage, loadSourceImage, type SourceImage } from '../lib/imageImport';
+import { DEFAULT_IMPORT, convertImage, loadSourceImage, type ImportOpts, type SourceImage } from '../lib/imageImport';
+import { rememberPhoto } from '../lib/sourcePhoto';
 import { savePattern } from '../lib/storage';
 import { threadNeeds, shoppingListText, useStash, type ThreadNeed } from '../lib/stash';
 import { buildPlate, toBinaryStl } from '../lib/plate';
@@ -43,6 +44,9 @@ const LABELS = {
 const labelsFor = (n: number) => (n >= 3 ? [LABELS.simple, LABELS.balanced, LABELS.detailed] : n === 2 ? [LABELS.simple, LABELS.detailed] : [LABELS.only]);
 
 const importer = () => import('../lib/stlImport');
+
+/** finished size, e.g. "7.3 × 9.1" */
+const sizeCm = (p: Pattern) => `${((p.cols * p.pitchMm) / 10).toFixed(1)} × ${((p.rows * p.pitchMm) / 10).toFixed(1)}`;
 
 /** The empty pattern (grid + holes) the image is drawn into. */
 function basePattern(target: Target, src: SourceImage, name: string): Pattern {
@@ -122,12 +126,12 @@ export function QuickCreate() {
   const [target, setTarget] = useState<Target | null>(null);
   const [modelBusy, setModelBusy] = useState(false);
   const [modelErr, setModelErr] = useState('');
-  const [src, setSrc] = useState<{ img: SourceImage; file: string; url: string } | null>(null);
+  const [src, setSrc] = useState<{ img: SourceImage; file: string; url: string; blob: Blob } | null>(null);
   const [imgErr, setImgErr] = useState('');
   const [useOwn, setUseOwn] = useState(() => stash.codes.size > 0);
   const [extra, setExtra] = useState(0);
   const [scale, setScale] = useState(1);
-  const [variants, setVariants] = useState<{ p: Pattern; poor: number; used: number }[] | null>(null);
+  const [variants, setVariants] = useState<{ p: Pattern; poor: number; used: number; opts: ImportOpts }[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<Pattern | null>(null);
   const [ordering, setOrdering] = useState(false);
@@ -150,7 +154,7 @@ export function QuickCreate() {
     try {
       const img = await loadSourceImage(f);
       if (src) URL.revokeObjectURL(src.url);
-      setSrc({ img, file, url: URL.createObjectURL(f) });
+      setSrc({ img, file, url: URL.createObjectURL(f), blob: f });
       setVariants(null);
       setSaved(null);
       setStep(3);
@@ -200,11 +204,12 @@ export function QuickCreate() {
     const id = setTimeout(() => {
       const all = BUDGETS.map((colors) => {
         const p = basePattern(target, src.img, baseName);
-        const r = convertImage(src.img, p, {
+        const opts: ImportOpts = {
           ...DEFAULT_IMPORT, colors, scale,
           paletteMode: own ? 'stash' : 'dmc', stash: [...stash.codes], stashExtra: extra,
-        });
-        return { p: { ...p, cells: r.cells, palette: r.palette }, poor: r.poorMatches ?? 0, used: r.colorsUsed };
+        };
+        const r = convertImage(src.img, p, opts);
+        return { p: { ...p, cells: r.cells, palette: r.palette }, poor: r.poorMatches ?? 0, used: r.colorsUsed, opts };
       });
       // fewest colours first; drop results that came out with the same number of colours
       all.sort((a, b) => a.used - b.used);
@@ -214,13 +219,15 @@ export function QuickCreate() {
     return () => clearTimeout(id);
   }, [step, src, target, own, extra, scale, stash.codes, baseName]);
 
-  const choose = (p: Pattern) => {
+  const choose = (p: Pattern, opts: ImportOpts) => {
     const name = baseName ? t(`ลายจากรูป ${baseName}`, `${baseName} pattern`) : t('ลายจากรูป', 'Photo pattern');
     const final: Pattern = { ...p, id: saved?.id ?? p.id, name: saved?.name ?? name, updatedAt: Date.now() };
     if (!savePattern(final)) {
       alert(t('บันทึกไม่สำเร็จ พื้นที่ในเบราว์เซอร์อาจเต็ม', 'Could not save. Browser storage may be full.'));
       return;
     }
+    // the photo stays on this device so the pattern can be made again later at another size
+    if (src) rememberPhoto(final, src.blob, opts);
     setSaved(final);
     setStep(4);
     window.scrollTo(0, 0);
@@ -345,6 +352,19 @@ export function QuickCreate() {
                   </select>
                 </label>
               )}
+              {target?.kind === 'aida' && (
+                <div className="qc-inline" role="group" aria-label={t('ขนาดผ้า', 'Fabric size')}>
+                  {t('ขนาดผ้า', 'Fabric size')}
+                  <span className="seg">
+                    {FABRIC_SIZES.map((s) => (
+                      <button key={s.cm} className={target.cm === s.cm ? 'on' : ''} aria-pressed={target.cm === s.cm}
+                        onClick={() => setTarget({ kind: 'aida', cm: s.cm })} title={s.hint()}>
+                        {s.label()} · {s.cm} {t('ซม.', 'cm')}
+                      </button>
+                    ))}
+                  </span>
+                </div>
+              )}
               <label className="qc-inline">
                 {t('ขนาดรูป', 'Picture size')} <b>{Math.round(scale * 100)}%</b>
                 <input type="range" min={0.6} max={1.3} step={0.05} value={scale} onChange={(e) => setScale(+e.target.value)} />
@@ -360,7 +380,7 @@ export function QuickCreate() {
                 const stitches = n ? [...n.have, ...n.buy].reduce((a, x) => a + x.stitches, 0) : 0;
                 return (
                   <article key={i} className={'qc-variant' + (rec ? ' rec' : '')}>
-                    <button className="qc-variant-thumb" disabled={!it} onClick={() => it && choose(it.p)}>
+                    <button className="qc-variant-thumb" disabled={!it} onClick={() => it && choose(it.p, it.opts)}>
                       {it ? <Thumb pattern={it.p} max={220} view="stitch" /> : <span className="qc-wait">{t('กำลังสร้าง…', 'Creating…')}</span>}
                     </button>
                     <div className="qc-variant-body">
@@ -368,6 +388,7 @@ export function QuickCreate() {
                       {n && (
                         <span className="meta">
                           {t(`${colors} สี · ${stitches.toLocaleString()} ฝีเข็ม`, `${colors} colors · ${stitches.toLocaleString()} stitches`)}
+                          {it && ` · ${sizeCm(it.p)} ${t('ซม.', 'cm')}`}
                         </span>
                       )}
                       {n && stash.codes.size > 0 && (
@@ -378,7 +399,7 @@ export function QuickCreate() {
                       )}
                       {it && it.poor > 0 && <span className="meta warn">{t('บางสีในรูปไม่มีด้ายที่ใกล้เคียงในคลัง', 'Some photo colors have no close match in your stash')}</span>}
                     </div>
-                    <button className={'btn ' + (rec ? 'primary' : '')} disabled={!it} onClick={() => it && choose(it.p)}>{t('ใช้แบบนี้', 'Use this')}</button>
+                    <button className={'btn ' + (rec ? 'primary' : '')} disabled={!it} onClick={() => it && choose(it.p, it.opts)}>{t('ใช้แบบนี้', 'Use this')}</button>
                   </article>
                 );
               })}
@@ -393,6 +414,7 @@ export function QuickCreate() {
               <label className="qc-name">{t('ชื่อลาย', 'Pattern name')}
                 <input value={saved.name} onChange={(e) => rename(e.target.value)} />
               </label>
+              <p className="hint qc-size">{t(`ขนาดงาน ${sizeCm(saved)} ซม. · ${saved.cols} × ${saved.rows} ช่อง`, `Finished size ${sizeCm(saved)} cm · ${saved.cols} × ${saved.rows} cells`)}</p>
               <div className="qc-actions">
                 <a className="btn primary" href={`#/stitch/${saved.id}`}><Icon name="needle" size={16} /> {t('เริ่มปัก', 'Start stitching')}</a>
                 <a className="btn" href={`#/print/${saved.id}`}><Icon name="print" size={16} /> {t('พิมพ์แผนผัง', 'Print chart')}</a>
@@ -406,6 +428,9 @@ export function QuickCreate() {
                     <Icon name="send" size={16} /> {is3d ? t('ไม่มีเครื่องพิมพ์? ให้ร้านผลิตให้', 'No printer? Have a shop make it') : t('ให้ร้านผลิตเป็นชุดปักหรือปักเสร็จ', 'Have a shop make it as a kit or finished piece')}
                   </button>
                 )}
+                <button className="btn" onClick={() => { setStep(3); window.scrollTo(0, 0); }}>
+                  <Icon name="resize" size={16} /> {is3d ? t('ปรับขนาดรูปหรือจำนวนสี', 'Change picture size or colors') : t('ปรับขนาดหรือจำนวนสี', 'Change size or colors')}
+                </button>
                 <a className="btn ghost" href={`#/edit/${saved.id}`}><Icon name="edit" size={16} /> {t('ปรับละเอียดในโหมดขั้นสูง', 'Fine-tune in the editor')}</a>
               </div>
               <p className="hint qc-feedback">{t('ลายออกมาไม่ถูกใจ หรือมีอะไรอยากให้ปรับ?', 'Not quite what you wanted, or something to improve?')} <FeedbackLink kind="idea">{t('บอกเรา', 'Tell us')}</FeedbackLink></p>
