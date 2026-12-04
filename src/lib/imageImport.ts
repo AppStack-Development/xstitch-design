@@ -294,6 +294,124 @@ function kmeans(pts: Lab[], k: number): { centers: Lab[]; assign: Int32Array } {
   return { centers, assign };
 }
 
+/** how many look-alike DMC threads a chosen thread may be swapped for while improving the set */
+const SWAP_NEAR = 12;
+/** a thread added beyond the picture's main colours must bring the picture at least this much closer on average (CIEDE2000) */
+const FILL_GAIN = 0.04;
+/** ...and be the closest thread for at least this share of the picture */
+const FILL_SHARE = 0.005;
+
+/**
+ * Choose up to `want` DMC threads for a picture as a set. Snapping each colour group to its nearest thread on
+ * its own loses colours wherever two groups land on the same thread (a sky's neighbouring shades), so:
+ *   1. each group takes its nearest thread that is still free (unless the free one is clearly worse: then the
+ *      group really is the same colour as one already chosen);
+ *   2. threads are swapped for look-alike threads while that brings the picture closer;
+ *   3. while fewer than `want`, the thread that brings the picture closest is added, but only if it helps
+ *      enough to matter. A flat cartoon keeps its few colours rather than gaining edge blends.
+ * Threads for small details (`fixed`) are never swapped away. Returns DMC_LIBRARY indices.
+ */
+function pickThreads(pts: Lab[], groups: Lab[], fixed: boolean[], extraSeeds: Lab[], want: number): number[] {
+  // the picture as weighted colour bins
+  const binIdx = new Map<number, number>();
+  const sum: number[][] = [];
+  for (const p of pts) {
+    const key = Math.round(p[0] / 3) * 10000 + (Math.round(p[1] / 4) + 50) * 100 + (Math.round(p[2] / 4) + 50);
+    let b = binIdx.get(key);
+    if (b === undefined) { b = sum.length; binIdx.set(key, b); sum.push([0, 0, 0, 0]); }
+    const s = sum[b];
+    s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; s[3]++;
+  }
+  const B = sum.length;
+  const bins: Lab[] = sum.map((s) => [s[0] / s[3], s[1] / s[3], s[2] / s[3]]);
+  const w = Float64Array.from(sum, (s) => s[3]);
+  const total = pts.length;
+
+  // threads worth considering: those near every colour group and near the picture's commonest colours
+  const ranked = (lab: Lab) => DMC_LAB.map((d, i) => ({ i, d: deltaE2000(lab, d) })).sort((a, b) => a.d - b.d);
+  const poolSet = new Set<number>();
+  const groupRank = groups.map((g) => ranked(g));
+  groupRank.forEach((r) => r.slice(0, 16).forEach((x) => poolSet.add(x.i)));
+  extraSeeds.forEach((g) => ranked(g).slice(0, 10).forEach((x) => poolSet.add(x.i)));
+  [...bins.keys()].sort((a, b) => w[b] - w[a]).slice(0, 60).forEach((b) => ranked(bins[b]).slice(0, 6).forEach((x) => poolSet.add(x.i)));
+  const pool = [...poolSet];
+  const P = pool.length;
+  const at = new Map(pool.map((d, j) => [d, j]));
+  const D = new Float32Array(B * P);
+  for (let b = 0; b < B; b++) for (let j = 0; j < P; j++) D[b * P + j] = deltaE2000(bins[b], DMC_LAB[pool[j]]);
+
+  const cost = (sel: number[]) => {
+    let c = 0;
+    for (let b = 0; b < B; b++) {
+      let m = Infinity;
+      for (const j of sel) { const d = D[b * P + j]; if (d < m) m = d; }
+      c += w[b] * m;
+    }
+    return c;
+  };
+
+  // 1. nearest free thread for each group
+  const sel: number[] = [], lock: boolean[] = [];
+  groupRank.forEach((r, gi) => {
+    const best = r[0].d;
+    const free = r.find((x) => !sel.includes(at.get(x.i)!) && at.has(x.i));
+    if (free && free.d <= best + 4) { sel.push(at.get(free.i)!); lock.push(fixed[gi]); }
+  });
+  if (!sel.length) sel.push(at.get(groupRank[0][0].i)!), lock.push(false);
+
+  // 2. swap for look-alikes while the picture gets closer
+  const near = (j: number) => pool.map((d, k) => ({ k, d: deltaE2000(DMC_LAB[pool[j]], DMC_LAB[d]) }))
+    .sort((a, b) => a.d - b.d).slice(1, SWAP_NEAR + 1).map((x) => x.k);
+  const improve = () => {
+    let cur = cost(sel);
+    for (let pass = 0; pass < 4; pass++) {
+      let better = false;
+      for (let si = 0; si < sel.length; si++) {
+        if (lock[si]) continue;
+        for (const k of near(sel[si])) {
+          if (sel.includes(k)) continue;
+          const old = sel[si];
+          sel[si] = k;
+          const c = cost(sel);
+          if (c < cur - 1e-6) { cur = c; better = true; } else sel[si] = old;
+        }
+      }
+      if (!better) break;
+    }
+  };
+  improve();
+
+  // 3. add threads while they help enough
+  if (sel.length < want) {
+    const best1 = new Float64Array(B);
+    const refresh = () => {
+      for (let b = 0; b < B; b++) {
+        let m = Infinity;
+        for (const j of sel) { const d = D[b * P + j]; if (d < m) m = d; }
+        best1[b] = m;
+      }
+    };
+    refresh();
+    while (sel.length < want) {
+      let bestJ = -1, bestGain = 0, bestShare = 0;
+      for (let j = 0; j < P; j++) {
+        if (sel.includes(j)) continue;
+        let gain = 0, share = 0;
+        for (let b = 0; b < B; b++) {
+          const d = D[b * P + j];
+          if (d < best1[b]) { gain += w[b] * (best1[b] - d); share += w[b]; }
+        }
+        if (gain > bestGain) { bestGain = gain; bestJ = j; bestShare = share; }
+      }
+      if (bestJ < 0 || bestGain / total < FILL_GAIN || bestShare / total < FILL_SHARE) break;
+      sel.push(bestJ); lock.push(false);
+      refresh();
+    }
+    improve();
+  }
+  return sel.map((j) => pool[j]);
+}
+
 /** a cell stays empty when more than this share of its pixels is background */
 const BG_SHARE = 0.6;
 
@@ -484,6 +602,8 @@ export function convertImage(src: SourceImage, p: Pattern, o: ImportOpts): Impor
     const minSize = Math.max(1, Math.round(pts.length * 0.01));
     let keep = km.centers.map((_, i) => i).filter((i) => sizes[i] >= minSize);
     if (!keep.length) keep = [sizes.indexOf(Math.max(...sizes))];
+    keep.sort((a, b) => sizes[b] - sizes[a]); // biggest colours pick their threads first
+    const mainCount = keep.length;
     if (o.keepDetails !== false && pixLab.length) {
       // ...but a small cluster can be a real detail (a nose, blush, a button). Keep it unless it sits
       // close to a bigger colour or on the mix between two of them (or between one and the background),
@@ -535,8 +655,8 @@ export function convertImage(src: SourceImage, p: Pattern, o: ImportOpts): Impor
       local = chosen.map((d) => ({ hex: DMC_LIBRARY[d].hex, name: DMC_LIBRARY[d].name, code: DMC_LIBRARY[d].code, brand: 'DMC' }));
       assign = assignCells(chosen.map((d) => DMC_LAB[d]));
     } else {
-      // snap cluster centres to the DMC threads that look closest, then give every cell one of the chosen threads
-      const chosen = [...new Set(centers.map((ce) => nearestSeen(ce, DMC_LAB)))];
+      // choose the threads as a set (up to the number asked for), then give every cell one of them
+      const chosen = pickThreads(pts, centers, keep.map((_, i) => i >= mainCount), km.centers, o.colors);
       local = chosen.map((d) => ({ hex: DMC_LIBRARY[d].hex, name: DMC_LIBRARY[d].name, code: DMC_LIBRARY[d].code, brand: 'DMC' }));
       assign = assignCells(chosen.map((d) => DMC_LAB[d]));
     }

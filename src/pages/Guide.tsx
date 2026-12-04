@@ -334,7 +334,7 @@ function useSections(): Section[] {
         <>
           <p>กดปุ่ม <b>“รูปภาพ → ลาย”</b> ด้านบนหน้าออกแบบ หรือลากรูปมาวางบนลาย หรือกด <Kbd>Ctrl/⌘ + V</Kbd> เพื่อวางรูปที่คัดลอกไว้</p>
           <ul>
-            <li><b>จำนวนสีสูงสุด</b> 2–24 สี ยิ่งน้อยยิ่งปักง่าย แต่รายละเอียดเล็กๆ อาจหายไป</li>
+            <li><b>จำนวนสีสูงสุด</b> 2–24 สี ยิ่งน้อยยิ่งปักง่าย แต่รายละเอียดเล็กๆ อาจหายไป รูปถ่ายที่มีแสงเงาจะได้สีเกือบครบตามที่ขอ ส่วนรูปที่มีสีน้อยอยู่แล้ว เช่น การ์ตูนหรือโลโก้ จะใช้เท่าที่รูปมีจริง ไม่เติมสีที่ไม่ช่วยให้เหมือนขึ้น</li>
             <li><b>เลือกสีด้ายจาก</b> ด้าย DMC (แนะนำ) · สีตามรูป · หรือเฉพาะสีในจานสีปัจจุบัน ระบบเลือกด้ายที่ตาคนมองว่าใกล้ที่สุด และให้แต่ละช่องใช้สีที่มีมากที่สุดในช่องนั้น ขอบจึงคม ไม่มีสีแปลกๆ เกาะรอบเส้น ช่องที่ส่วนใหญ่เป็นพื้นหลังจะเว้นว่างไว้</li>
             <li><b>ขนาดและตำแหน่ง</b> ปรับขนาดรูปและเลื่อนให้พอดีกับชิ้นงาน</li>
             <li><b>ตัดขอบว่าง</b> และ <b>ไม่ปักพื้นหลัง</b> ช่วยให้ลายเต็มพื้นที่และไม่ต้องปักพื้น</li>
@@ -346,7 +346,7 @@ function useSections(): Section[] {
         <>
           <p>Press the <b>“Image → pattern”</b> button at the top of the editor, drag an image onto the pattern, or press <Kbd>Ctrl/⌘ + V</Kbd> to paste a copied image.</p>
           <ul>
-            <li><b>Max colors</b> 2–24. Fewer colors are easier to stitch, but small details may be lost.</li>
+            <li><b>Max colors</b> 2–24. Fewer colors are easier to stitch, but small details may be lost. Photos with light and shade get close to the number you ask for; pictures that only have a few colors, like cartoons or logos, use just those rather than adding colors that don’t make it look any closer.</li>
             <li><b>Thread colors from</b> DMC threads (recommended) · the image’s own colors · or only the colors in your current palette. It picks the threads that look closest to the eye, and gives each cell the color most of that cell is, so edges stay crisp with no odd colors around lines. Cells that are mostly background are left empty.</li>
             <li><b>Size and position</b> Resize the image and move it to fit the piece.</li>
             <li><b>Trim empty edges</b> and <b>Skip the background</b> make the pattern fill the space so you don’t have to stitch the background.</li>
