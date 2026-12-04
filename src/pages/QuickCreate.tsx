@@ -311,7 +311,7 @@ export function QuickCreate() {
         <button className="icon-btn" onClick={back} title={t('ย้อนกลับ', 'Back')} aria-label={t('ย้อนกลับ', 'Back')}><Icon name="back" /></button>
         <h2>{step === 4 ? t('ลายพร้อมแล้ว!', 'Your pattern is ready!') : t('สร้างลายจากรูป', 'Pattern from a photo')}</h2>
         <div className="spacer" />
-        <a className="btn ghost sm hide-xs" href="#/new/free">{t('โหมดขั้นสูง', 'Advanced')}</a>
+        <a className="btn ghost sm hide-xs" href="#/new/free"><Icon name="pencil" size={15} /> {t('ออกแบบลายเอง', 'Design your own')}</a>
         <AccountButton />
       </header>
 
@@ -359,7 +359,7 @@ export function QuickCreate() {
                 <small>{t('ไฟล์ STL / 3MF ที่มีรูสำหรับปัก', 'An STL / 3MF with stitch holes')}</small>
               </button>
             </div>
-            {modelErr && <p className="error">{modelErr} <a className="guide-link" href="#/new/template">{t('ลองในโหมดขั้นสูง', 'Try the advanced mode')}</a></p>}
+            {modelErr && <p className="error">{modelErr} <a className="guide-link" href="#/new/template">{t('ลองตั้งค่าโมเดลเองในหน้าเลือกแม่แบบ', 'Set the model up yourself on the template page')}</a></p>}
             <input ref={modelInput} type="file" accept=".stl,.3mf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) loadModel(f); e.target.value = ''; }} />
           </>
         )}
@@ -498,7 +498,7 @@ export function QuickCreate() {
                 <button className="btn" onClick={() => { setStep(3); window.scrollTo(0, 0); }}>
                   <Icon name="resize" size={16} /> {is3d ? t('ปรับขนาดรูปหรือจำนวนสี', 'Change picture size or colors') : t('ปรับขนาดหรือจำนวนสี', 'Change size or colors')}
                 </button>
-                <a className="btn ghost" href={`#/edit/${saved.id}`}><Icon name="edit" size={16} /> {t('ปรับละเอียดในโหมดขั้นสูง', 'Fine-tune in the editor')}</a>
+                <a className="btn ghost" href={`#/edit/${saved.id}`}><Icon name="edit" size={16} /> {t('ปรับละเอียดในหน้าออกแบบ', 'Fine-tune in the editor')}</a>
               </div>
               <p className="hint qc-feedback">{t('ลายออกมาไม่ถูกใจ หรือมีอะไรอยากให้ปรับ?', 'Not quite what you wanted, or something to improve?')} <FeedbackLink kind="idea">{t('บอกเรา', 'Tell us')}</FeedbackLink></p>
 
