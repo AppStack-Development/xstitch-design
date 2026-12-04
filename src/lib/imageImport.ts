@@ -30,6 +30,13 @@ export interface ImportOpts {
   stashExtra?: number;
   /** keep small colours that are clearly their own (a nose, blush, dots) rather than edge blends; default on */
   keepDetails?: boolean;
+  /** smooth camera noise and fine texture before converting (edges are kept); default off */
+  denoise?: boolean;
+  /**
+   * 0–1: mix neighbouring threads (error diffusion) so light and shade change gradually instead of in bands.
+   * More colour changes to stitch; stray-stitch tidying is skipped while it's on. Default 0 (off).
+   */
+  dither?: number;
 }
 
 export const DEFAULT_IMPORT: ImportOpts = {
@@ -44,6 +51,8 @@ export const DEFAULT_IMPORT: ImportOpts = {
   keepExisting: false,
   pruneUnused: true,
   autoCrop: true,
+  denoise: false,
+  dither: 0,
 };
 
 export interface SourceImage {
@@ -412,6 +421,48 @@ function pickThreads(pts: Lab[], groups: Lab[], fixed: boolean[], extraSeeds: La
   return sel.map((j) => pool[j]);
 }
 
+/**
+ * Edge-preserving smoothing (a sigma filter, done across then down): each pixel becomes the average of the
+ * pixels within `r` that look like it (summed RGB difference up to `tol`). Grain and fine texture even out;
+ * an edge, where the neighbours look different, stays sharp.
+ */
+function smoothNoise(data: Uint8ClampedArray, w: number, h: number, r: number, tol: number) {
+  const pass = (from: Uint8ClampedArray, to: Uint8ClampedArray, dx: number, dy: number) => {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const o = (y * w + x) * 4;
+        to[o + 3] = from[o + 3];
+        if (from[o + 3] < 128) { to[o] = from[o]; to[o + 1] = from[o + 1]; to[o + 2] = from[o + 2]; continue; }
+        const r0 = from[o], g0 = from[o + 1], b0 = from[o + 2];
+        let sr = 0, sg = 0, sb = 0, n = 0;
+        for (let k = -r; k <= r; k++) {
+          const xx = x + k * dx, yy = y + k * dy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          const q = (yy * w + xx) * 4;
+          if (from[q + 3] < 128) continue;
+          if (Math.abs(from[q] - r0) + Math.abs(from[q + 1] - g0) + Math.abs(from[q + 2] - b0) > tol) continue;
+          sr += from[q]; sg += from[q + 1]; sb += from[q + 2]; n++;
+        }
+        to[o] = sr / n; to[o + 1] = sg / n; to[o + 2] = sb / n;
+      }
+    }
+  };
+  const tmp = new Uint8ClampedArray(data.length);
+  pass(data, tmp, 1, 0);
+  pass(tmp, data, 0, 1);
+}
+
+/** denoise: how different (summed RGB) a nearby pixel may be and still be averaged in */
+const SMOOTH_TOL = 54;
+/** dithering: the most colour error one stitch passes on (Lab), so a strong colour can't bleed far */
+const DITHER_CAP = 18;
+/** dithering: no error passes between cells this different (Lab distance): it stays on its side of an edge */
+const DITHER_EDGE = 25;
+/** dithering: errors smaller than this (Lab) aren't passed on, so a flat area stays one thread */
+const DITHER_MIN = 3;
+/** dithering: a stitch only mixes with threads at most this much further (CIEDE2000) from its colour than its closest, and at most 3 */
+const DITHER_NEAR = 8;
+
 /** a cell stays empty when more than this share of its pixels is background */
 const BG_SHARE = 0.6;
 
@@ -498,7 +549,9 @@ export function convertImage(src: SourceImage, p: Pattern, o: ImportOpts): Impor
   }
   if (x1 < 0) return { cells: p.cells.slice(), palette: p.palette, colorsUsed: 0, stitched: 0 };
   const { data, S } = drawToGrid(src, p, o, x0, y0, x1, y1);
+  if (o.denoise) smoothNoise(data, cols * S, rows * S, S, SMOOTH_TOL); // reaches about one stitch each way
   const c = { width: cols * S };
+  const dither = Math.max(0, Math.min(1, o.dither ?? 0));
   const isBg = (lab: Lab) => !!(o.skipBackground && src.bg && dist2(lab, src.bg) < o.bgTolerance ** 2);
 
   // average each cell (alpha-weighted)
@@ -543,10 +596,13 @@ export function convertImage(src: SourceImage, p: Pattern, o: ImportOpts): Impor
    * because where a cell straddles an edge (black outline on white) the average is a blend that can look like
    * a third colour (a pink rim). Ties go to the colour closer to the average. A cell that is mostly background
    * stays empty (-1), so shapes don't grow a rim; the picture gets a small edge so thin lines don't break up.
+   * With dithering on, cells inside an area then take turns between neighbouring threads instead (ditherCells).
    */
   const assignCells = (targets: Lab[]): Int32Array => {
     const out = new Int32Array(idx.length);
     if (!targets.length) return out;
+    /** cells that sit on an edge between two clearly different colours: dithering leaves them as voted */
+    const onEdge = new Uint8Array(idx.length);
     // what each pixel colour looks closest to, bucketed to 6 bits a channel (-2: background)
     const seen = new Int16Array(1 << 18).fill(-1);
     const votes = new Int32Array(targets.length);
@@ -577,8 +633,58 @@ export function convertImage(src: SourceImage, p: Pattern, o: ImportOpts): Impor
         }
       }
       out[k] = best >= 0 ? best : nearestSeen(labs[k], targets);
+      if (best >= 0 && dither > 0) {
+        let second = -1, sv = 0;
+        for (let ti = 0; ti < targets.length; ti++) if (ti !== best && votes[ti] > sv) { second = ti; sv = votes[ti]; }
+        const voters = all - bgVotes;
+        if (bgVotes / all > 0.2 || (second >= 0 && sv / voters >= 0.25 && deltaE2000(targets[best], targets[second]) > 15)) onEdge[k] = 1;
+      }
     });
+    if (dither > 0) ditherCells(out, onEdge, targets);
     return out;
+  };
+
+  /**
+   * Error diffusion (Floyd–Steinberg, alternating direction each row): each cell takes the thread closest to its
+   * colour plus the error its neighbours passed on, then passes on its own error × strength. Neighbouring
+   * threads mix into in-between shades, so light and shade change gradually. Error never crosses an edge
+   * (onEdge cells, very different neighbours) and is capped, so outlines stay clean.
+   */
+  const ditherCells = (out: Int32Array, onEdge: Uint8Array, targets: Lab[]) => {
+    const at = new Int32Array(cols * rows).fill(-1);
+    idx.forEach((ci, k) => { if (out[k] >= 0 && !onEdge[k]) at[ci] = k; });
+    const err = new Float32Array(cols * rows * 3);
+    for (let y = 0; y < rows; y++) {
+      const dir = y % 2 ? -1 : 1;
+      for (let xi = 0; xi < cols; xi++) {
+        const x = dir > 0 ? xi : cols - 1 - xi;
+        const ci = y * cols + x, k = at[ci];
+        if (k < 0) continue;
+        const me = labs[k];
+        const want: Lab = [me[0] + err[ci * 3], me[1] + err[ci * 3 + 1], me[2] + err[ci * 3 + 2]];
+        // only the threads close to this cell's own colour (no peach dots in a grey sky)
+        const near = targets.map((tl, i) => ({ i, d: deltaE2000(me, tl) })).sort((a, b) => a.d - b.d);
+        const allowed = near.filter((x, j) => j < 3 && x.d <= near[0].d + DITHER_NEAR).map((x) => x.i);
+        let ti = allowed[0], bd = Infinity;
+        for (const i of allowed) { const d = deltaE2000(want, targets[i]); if (d < bd) { bd = d; ti = i; } }
+        out[k] = ti;
+        let e0 = want[0] - targets[ti][0], e1 = want[1] - targets[ti][1], e2 = want[2] - targets[ti][2];
+        const m = Math.hypot(e0, e1, e2);
+        if (m < DITHER_MIN) continue;
+        const f = (m > DITHER_CAP ? DITHER_CAP / m : 1) * dither;
+        e0 *= f; e1 *= f; e2 *= f;
+        const give = (nx: number, ny: number, wgt: number) => {
+          if (nx < 0 || nx >= cols || ny >= rows) return;
+          const nj = ny * cols + nx, nk = at[nj];
+          if (nk < 0 || dist2(labs[nk], me) > DITHER_EDGE ** 2) return;
+          err[nj * 3] += e0 * wgt; err[nj * 3 + 1] += e1 * wgt; err[nj * 3 + 2] += e2 * wgt;
+        };
+        give(x + dir, y, 7 / 16);
+        give(x - dir, y + 1, 3 / 16);
+        give(x, y + 1, 5 / 16);
+        give(x + dir, y + 1, 1 / 16);
+      }
+    }
   };
 
   // quantise -> local colour list + assignment
@@ -667,7 +773,7 @@ export function convertImage(src: SourceImage, p: Pattern, o: ImportOpts): Impor
   // tidy up specks on a grid of local values
   const val = new Int32Array(cols * rows).fill(-1);
   idx.forEach((ci, k) => { val[ci] = assign[k]; });
-  if (o.cleanup) {
+  if (o.cleanup && !dither) { // dithering's mixed stitches are on purpose: tidying would undo them
     const localLab: Lab[] = fixedGlobal ? p.palette.map((t) => hexToLab(t.hex)) : local.map((t) => hexToLab(t.hex));
     removeSpecks(val, cols, rows, localLab);
   }

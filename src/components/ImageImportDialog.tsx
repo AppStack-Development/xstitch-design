@@ -50,6 +50,8 @@ export function ImageImportDialog({ pattern, initialFile, photo, onApply, onClos
   // "skip background" is switched on per image when a plain or transparent background is found
   const autoSkip = !!src && (!!src.bg || src.hasAlpha);
   const bgChanged = (!!src?.bg && opts.skipBackground !== autoSkip) || opts.bgTolerance !== DEFAULT_IMPORT.bgTolerance || opts.cleanup !== DEFAULT_IMPORT.cleanup;
+  const dither = opts.dither ?? 0;
+  const photoChanged = !!opts.denoise || dither > 0;
   const applyChanged = opts.keepExisting !== DEFAULT_IMPORT.keepExisting || opts.pruneUnused !== DEFAULT_IMPORT.pruneUnused;
 
   const open = async (f: Blob, saved?: ImportOpts) => {
@@ -242,6 +244,29 @@ export function ImageImportDialog({ pattern, initialFile, photo, onApply, onClos
                 </label>
               </section>
 
+              <details className="imp-sec fold" open={!isPhone || photoChanged}>
+                <summary className="imp-sec-title">
+                  {t('รูปถ่าย: แสงเงาและเม็ดสี', 'Photos: shading and grain')}
+                  {photoChanged && <small className="imp-sec-note">{t('ปรับแล้ว', 'Changed')}</small>}
+                </summary>
+                <label className="check">
+                  <input type="checkbox" checked={!!opts.denoise} onChange={(e) => set({ denoise: e.target.checked })} />
+                  <FieldHead label={t(<>ลดเม็ดสีรบกวนในรูปถ่าย <small>(ขอบยังคม)</small></>, <>Smooth out photo grain <small>(edges stay sharp)</small></>)}>
+                    <DefaultTag value={!!opts.denoise} def={false} onReset={() => set({ denoise: false })} />
+                  </FieldHead>
+                </label>
+                <label><FieldHead label={<>{t('ไล่แสงเงาให้นุ่ม (กระจายจุดสี):', 'Soft shading (mix thread dots):')} <b>{dither ? `${Math.round(dither * 100)}%` : t('ปิด', 'off')}</b></>}>
+                  <DefaultTag value={dither} def={0} onReset={() => set({ dither: 0 })} />
+                </FieldHead>
+                  <input type="range" min={0} max={1} step={0.05} value={dither} onChange={(e) => set({ dither: +e.target.value })} />
+                </label>
+                <p className="hint">
+                  {dither > 0
+                    ? t('ด้ายสีใกล้กันจะสลับกันเป็นจุดๆ ให้แสงเงาไล่นุ่มขึ้น แต่ต้องเปลี่ยนด้ายบ่อยขึ้น ปักยากขึ้น ระหว่างนี้จะไม่ลดจุดเศษ', 'Neighbouring threads alternate in dots so light and shade blend more smoothly, but you change thread more often, so it takes longer to stitch. Stray stitches aren’t tidied while this is on.')
+                    : t('เหมาะกับรูปถ่ายที่มีแสงเงา เช่น หน้าคน ท้องฟ้า ส่วนการ์ตูนหรือโลโก้ไม่ต้องใช้', 'For photos with light and shade, like faces or skies. Cartoons and logos don’t need it.')}
+                </p>
+              </details>
+
               <details className="imp-sec fold" open={!isPhone}>
                 <summary className="imp-sec-title">
                   {t('พื้นหลังและความเรียบร้อย', 'Background and cleanup')}
@@ -262,7 +287,7 @@ export function ImageImportDialog({ pattern, initialFile, photo, onApply, onClos
                   </label>
                 )}
                 <label className="check">
-                  <input type="checkbox" checked={opts.cleanup} onChange={(e) => set({ cleanup: e.target.checked })} />
+                  <input type="checkbox" checked={opts.cleanup} disabled={dither > 0} onChange={(e) => set({ cleanup: e.target.checked })} />
                   <FieldHead label={t('ลดจุดเศษ ให้ปักง่ายขึ้น', 'Tidy up stray stitches')}><DefaultTag value={opts.cleanup} def={DEFAULT_IMPORT.cleanup} onReset={reset('cleanup')} /></FieldHead>
                 </label>
               </details>

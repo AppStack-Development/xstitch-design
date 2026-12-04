@@ -20,6 +20,8 @@ import {
  *   foreign%  stitches whose thread is not one of the colours actually in that cell (blend colours at edges)
  *   specks    single stitches and pairs of one colour, per 100 stitches (each is a cut thread)
  *   confetti  specks whose colour is close to what surrounds them (noise rather than a detail), per 100 stitches
+ *   changes   neighbouring stitches (side by side or one above the other) in different colours, per 100 pairs:
+ *             how often the thread changes. Higher is harder to stitch
  */
 
 /** deterministic noise so every run scores the same pictures */
@@ -145,6 +147,7 @@ export interface ImportScore {
   foreignPct: number;
   specks: number;
   confetti: number;
+  changes: number;
 }
 
 export function scoreImport(src: SourceImage, p: Pattern, o: ImportOpts, r: ImportResult): ImportScore {
@@ -243,6 +246,16 @@ export function scoreImport(src: SourceImage, p: Pattern, o: ImportOpts, r: Impo
     for (const [c, k] of around) if (k > topN) { top = c; topN = k; }
     if (top >= 0 && deltaE2000(threads[v], threads[top]) <= 15) confetti++;
   }
+  let pairs = 0, diff = 0;
+  for (let i = 0; i < r.cells.length; i++) {
+    const v = r.cells[i];
+    if (v < 0 || p.mask[i] !== '2') continue;
+    for (const nb of [(i % p.cols) < p.cols - 1 ? i + 1 : -1, i + p.cols < r.cells.length ? i + p.cols : -1]) {
+      if (nb < 0 || r.cells[nb] < 0 || p.mask[nb] !== '2') continue;
+      pairs++;
+      if (r.cells[nb] !== v) diff++;
+    }
+  }
   const per100 = (k: number) => (n ? Math.round((k / n) * 1000) / 10 : 0);
   return {
     stitched: n,
@@ -253,6 +266,7 @@ export function scoreImport(src: SourceImage, p: Pattern, o: ImportOpts, r: Impo
     foreignPct: per100(foreign),
     specks: per100(specks),
     confetti: per100(confetti),
+    changes: pairs ? Math.round((diff / pairs) * 1000) / 10 : 0,
   };
 }
 
@@ -260,7 +274,7 @@ export function scoreImport(src: SourceImage, p: Pattern, o: ImportOpts, r: Impo
  * Convert every test picture (or `files`) at Quick create's settings, for each size and colour count,
  * and print the scores. Returns the rows and their averages.
  */
-export async function runImportEval(opts: { files?: File[]; sizes?: number[]; colors?: number[]; convert?: typeof convertImage } = {}) {
+export async function runImportEval(opts: { files?: File[]; sizes?: number[]; colors?: number[]; convert?: typeof convertImage; import?: Partial<ImportOpts> } = {}) {
   const convert = opts.convert ?? convertImage;
   const sizes = opts.sizes ?? [40, 70];
   const colorCounts = opts.colors ?? [8, 14];
@@ -273,7 +287,7 @@ export async function runImportEval(opts: { files?: File[]; sizes?: number[]; co
     for (const size of sizes) {
       for (const colors of colorCounts) {
         const p = patternFor(src, size);
-        const o: ImportOpts = { ...DEFAULT_IMPORT, colors, paletteMode: 'dmc' };
+        const o: ImportOpts = { ...DEFAULT_IMPORT, colors, paletteMode: 'dmc', ...opts.import };
         const t0 = performance.now();
         const r = convert(src, p, o);
         const ms = Math.round(performance.now() - t0);
@@ -284,7 +298,7 @@ export async function runImportEval(opts: { files?: File[]; sizes?: number[]; co
   const avg = (k: keyof ImportScore | 'ms') => Math.round((rows.reduce((s, r) => s + r[k], 0) / rows.length) * 10) / 10;
   const summary = {
     seenDE: avg('seenDE'), dE: avg('dE'), offPct: avg('offPct'), foreignPct: avg('foreignPct'), specks: avg('specks'),
-    confetti: avg('confetti'), colors: avg('colors'), ms: avg('ms'),
+    confetti: avg('confetti'), changes: avg('changes'), colors: avg('colors'), ms: avg('ms'),
   };
   console.table(rows);
   console.log('average', summary);
