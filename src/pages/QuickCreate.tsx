@@ -184,6 +184,7 @@ export function QuickCreate() {
   const [extra, setExtra] = useState(0);
   const [scale, setScale] = useState(1);
   const [shade, setShade] = useState(0);
+  const [grain, setGrain] = useState(false);
   const [variants, setVariants] = useState<{ p: Pattern; poor: number; used: number; opts: ImportOpts }[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<Pattern | null>(null);
@@ -258,7 +259,7 @@ export function QuickCreate() {
       const all = BUDGETS.map((colors) => {
         const p = basePattern(target, src.img, baseName);
         const opts: ImportOpts = {
-          ...DEFAULT_IMPORT, colors, scale, dither: shade,
+          ...DEFAULT_IMPORT, colors, scale, dither: shade, denoise: grain,
           paletteMode: own ? 'stash' : 'dmc', stash: [...stash.codes], stashExtra: extra,
         };
         const r = convertImage(src.img, p, opts);
@@ -270,7 +271,7 @@ export function QuickCreate() {
       setBusy(false);
     }, 30);
     return () => clearTimeout(id);
-  }, [step, src, target, own, extra, scale, shade, stash.codes, baseName]);
+  }, [step, src, target, own, extra, scale, shade, grain, stash.codes, baseName]);
 
   const choose = (p: Pattern, opts: ImportOpts) => {
     const name = baseName ? t(`ลายจากรูป ${baseName}`, `${baseName} pattern`) : t('ลายจากรูป', 'Photo pattern');
@@ -457,6 +458,13 @@ export function QuickCreate() {
                   ? t('ด้ายสีใกล้กันจะสลับกันเป็นจุดๆ ให้แสงเงาไล่นุ่มขึ้น แต่ต้องเปลี่ยนด้ายบ่อยขึ้น', 'Neighbouring threads alternate in dots so shading blends smoothly, but you change thread more often')
                   : t('รูปถ่ายที่มีแสงเงา เช่น หน้าคน ท้องฟ้า ลอง “นุ่ม” ได้ แสงเงาจะไล่สีแทนการเป็นแถบ', 'For photos with light and shade, like faces or skies, try “Soft”: shading blends instead of showing bands')}
               </small>
+              <label className="qc-toggle">
+                <input type="checkbox" checked={grain} onChange={(e) => setGrain(e.target.checked)} />
+                <span>
+                  <b>{t('ลดเม็ดสีรบกวน', 'Smooth out photo grain')}</b>
+                  <small>{t('เกลี่ยเม็ดสีและลายผิวเล็กๆ ในรูปถ่ายให้เรียบ ขอบยังคม สีจึงสลับกันน้อยลง', 'Evens out grain and fine texture in photos, keeping edges sharp, so colours change less often')}</small>
+                </span>
+              </label>
             </div>
 
             <div className={'qc-variants' + (busy ? ' busy' : '')} aria-busy={busy}>
