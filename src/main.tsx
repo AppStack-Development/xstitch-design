@@ -21,6 +21,7 @@ import './styles/resize.css';
 import './styles/fabrics.css';
 import './styles/consistency.css';
 import './styles/tools.css';
+import './styles/size-fields.css';
 
 // the app moves to xstitch-design.vercel.app: bring data from the old address, or leave it
 arriveFromOldDomain();

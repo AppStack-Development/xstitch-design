@@ -16,6 +16,7 @@ import { t } from '../lib/i18n';
 import { suggestNeedle } from '../components/needleSuggest';
 import { FabricPicker, type FabricValue } from '../components/FabricPicker';
 import { fabricPitch } from '../lib/fabrics';
+import { SizeFields } from '../components/SizeFields';
 
 const blank = (cols: number, rows: number, mask: string, baseType: BaseType = 'print3d') => ({
   cols, rows, mask, cells: new Array(cols * rows).fill(-1), palette: [],
@@ -27,11 +28,11 @@ export function NewPattern({ mode }: { mode: 'free' | 'template' }) {
     <div className="newp">
       <header className="site-head">
         <a className="icon-btn" href="#/" title={t('กลับ', 'Back')}><Icon name="back" /></a>
-        <h2>{mode === 'free' ? t('ออกแบบอิสระ', 'Free design') : t('เลือกโมเดลแม่แบบ', 'Choose a template')}</h2>
+        <h2>{mode === 'free' ? t('ออกแบบลายเอง', 'Design your own') : t('เลือกโมเดลแม่แบบ', 'Choose a template')}</h2>
         <div className="spacer" />
         <a className="icon-btn" href={`#/guide/${mode}`} title={t('วิธีใช้', 'Help')}><Icon name="help" /></a>
         <a className="btn ghost hide-xs" href={mode === 'free' ? '#/new/template' : '#/new/free'}>
-          {mode === 'free' ? t('ใช้โมเดลแม่แบบแทน', 'Use a template instead') : t('ออกแบบอิสระแทน', 'Free design instead')}
+          {mode === 'free' ? t('ใช้โมเดลแม่แบบแทน', 'Use a template instead') : t('ออกแบบลายเองแทน', 'Design your own instead')}
         </a>
       </header>
       {mode === 'free' ? <FreeForm /> : <TemplatePicker />}
@@ -55,7 +56,6 @@ function FreeForm() {
   const [pitch, setPitch] = useState(FREE_DEF.pitch);
   const pitchMm = base === 'aida' ? fabricPitch(fab.count, fab.over) : base === 'plastic-canvas' ? 25.4 / 7 : pitch;
   const sug = base === 'aida' ? suggestNeedle(pitchMm, fab) : suggestNeedle(pitchMm);
-  const clamp = (v: number) => Math.max(4, Math.min(200, Math.round(v) || 4));
 
   const create = () => {
     const p = createPattern({
@@ -70,15 +70,8 @@ function FreeForm() {
     <div className="new-layout">
       <div className="form-card">
         <label>{t('ชื่อลาย', 'Pattern name')}<input value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <div className="presets">
-          {[[20, 20], [30, 30], [40, 40], [60, 60], [80, 60], [100, 100]].map(([c, r]) => (
-            <button key={c + 'x' + r} className={'chip' + (c === cols && r === rows ? ' on' : '')} onClick={() => { setCols(c); setRows(r); }}>{c}×{r}</button>
-          ))}
-        </div>
-        <div className="row2">
-          <label><FieldHead label={t('กว้าง (ช่อง)', 'Width (cells)')}><DefaultTag value={cols} def={FREE_DEF.cols} onReset={() => setCols(FREE_DEF.cols)} /></FieldHead><input type="number" value={cols} min={4} max={200} onChange={(e) => setCols(clamp(+e.target.value))} /></label>
-          <label><FieldHead label={t('สูง (ช่อง)', 'Height (cells)')}><DefaultTag value={rows} def={FREE_DEF.rows} onReset={() => setRows(FREE_DEF.rows)} /></FieldHead><input type="number" value={rows} min={4} max={200} onChange={(e) => setRows(clamp(+e.target.value))} /></label>
-        </div>
+        <SizeFields cols={cols} rows={rows} pitchMm={pitchMm} presets min={4} max={200}
+          onChange={(c, r) => { setCols(c); setRows(r); }} />
         <label><FieldHead label={t('พื้นที่จะใช้ปัก', 'Stitch on')}><DefaultTag value={base} def={FREE_DEF.base} onReset={() => setBase(FREE_DEF.base)} /></FieldHead>
           <select value={base} onChange={(e) => setBase(e.target.value as BaseType)}>
             <option value="aida">{t('ผ้า (Aida, ลินิน และอื่น ๆ)', 'Fabric (Aida, linen and more)')}</option>

@@ -132,6 +132,11 @@
 
 /* the home page says plainly what the site does (pages/Home.tsx): two buttons in the hero, then six tiles */
 .hero-actions { margin-top: 20px; }
+/* which of the two buttons to pick */
+.hero .hero-choice { display: flex; flex-wrap: wrap; column-gap: 6px; margin: 10px 0 0; font-size: 13px; line-height: 1.55; color: var(--ink-2); }
+.hero .hero-choice > span { white-space: nowrap; }
+.hero .hero-choice > span:first-child::after { content: ' ·'; }
+.hero .hero-choice b { color: var(--ink); font-weight: 600; }
 .features { padding: 36px var(--page-x) 0; }
 .features h2 { font-size: 22px; position: relative; padding-bottom: 10px; margin-bottom: 16px; }
 .features h2::after { content: ""; position: absolute; left: 0; bottom: 0; width: 64px; height: 2px; border-radius: 1px;

@@ -19,14 +19,22 @@ import { AccountButton } from '../components/AccountButton';
 import { OrderRequestDialog } from '../components/OrderRequestDialog';
 import { materialOf, ordersEnabled } from '../lib/orders';
 import { navigate } from '../App';
+import { SizeFields } from '../components/SizeFields';
 
-/** What the pattern goes on. Fabric sizes are the longest side in centimetres at 14 count. */
+/**
+ * What the pattern goes on. Fabric: either a preset (the longest side in centimetres at 14 count) or an
+ * area of the person's own (`box`, in cells at `count`) that the picture is fitted into.
+ */
 type Target =
-  | { kind: 'aida'; cm: number }
+  | { kind: 'aida'; cm: number; count: number; box?: { cols: number; rows: number } }
   | { kind: 'template'; tpl: TemplateDef }
   | { kind: 'model'; file: string; cols: number; rows: number; mask: string; pitchMm: number; thicknessMm: number; holeRatio: number };
 
 const AIDA_COUNT = 14;
+/** Aida counts offered for an own-size area */
+const OWN_COUNTS = [11, 14, 16, 18];
+/** an own-size area starts at 10 × 10 cm on 14 count */
+const OWN_START = { cols: 55, rows: 55, count: AIDA_COUNT };
 const FABRIC_SIZES = [
   { cm: 7, label: () => t('เล็ก', 'Small'), hint: () => t('ประมาณ 7 ซม. · ปักเสร็จไว', 'about 7 cm · quick to finish') },
   { cm: 10, label: () => t('กลาง', 'Medium'), hint: () => t('ประมาณ 10 ซม. · ใส่สะดึงได้พอดี', 'about 10 cm · fits a small hoop') },
@@ -51,17 +59,25 @@ const sizeCm = (p: Pattern) => `${((p.cols * p.pitchMm) / 10).toFixed(1)} × ${(
 /** The empty pattern (grid + holes) the image is drawn into. */
 function basePattern(target: Target, src: SourceImage, name: string): Pattern {
   if (target.kind === 'aida') {
-    const pitch = 25.4 / AIDA_COUNT;
-    const long = Math.round((target.cm * 10) / pitch);
+    const pitch = 25.4 / target.count;
     const m = 2; // a little empty fabric around the design
     const aspect = src.crop.w / src.crop.h;
-    const w = aspect >= 1 ? long : Math.max(10, Math.round(long * aspect));
-    const h = aspect >= 1 ? Math.max(10, Math.round(long / aspect)) : long;
+    let w: number, h: number;
+    if (target.box) {
+      // the picture keeps its shape and fills the area as far as it goes
+      const bw = Math.max(4, target.box.cols - m * 2), bh = Math.max(4, target.box.rows - m * 2);
+      if (aspect >= bw / bh) { w = bw; h = Math.max(4, Math.round(bw / aspect)); }
+      else { h = bh; w = Math.max(4, Math.round(bh * aspect)); }
+    } else {
+      const long = Math.round((target.cm * 10) / pitch);
+      w = aspect >= 1 ? long : Math.max(10, Math.round(long * aspect));
+      h = aspect >= 1 ? Math.max(10, Math.round(long / aspect)) : long;
+    }
     const cols = w + m * 2, rows = h + m * 2;
     const sug = suggestNeedle(pitch);
     return createPattern({
       name, mode: 'free', cols, rows, mask: freeMask(cols, rows), pitchMm: +pitch.toFixed(3),
-      details: { baseType: 'aida', aidaCount: AIDA_COUNT, needleSize: sug.size, strands: sug.strand },
+      details: { baseType: 'aida', aidaCount: target.count, needleSize: sug.size, strands: sug.strand },
     });
   }
   if (target.kind === 'template') {
@@ -119,11 +135,40 @@ function NeedList({ list, empty }: { list: ThreadNeed[]; empty: string }) {
   );
 }
 
+/** The own-size fabric area: width × height in any unit, and the Aida count it's on. */
+function AreaFields({ area, onChange }: { area: { cols: number; rows: number; count: number }; onChange: (a: { cols: number; rows: number; count: number }) => void }) {
+  return (
+    <>
+      <SizeFields cols={area.cols} rows={area.rows} pitchMm={25.4 / area.count} min={10} max={200} presets lockable={false}
+        title={t('พื้นที่บนผ้าที่จะปัก', 'Area on the fabric')}
+        note={t('ลายจะขยายให้เต็มพื้นที่นี้ตามสัดส่วนของรูป เหลือขอบผ้าว่างไว้รอบละ 2 ช่อง', 'The picture fills this area in its own proportions, with 2 empty cells around it')}
+        onChange={(cols, rows) => onChange({ ...area, cols, rows })} />
+      <div className="qc-count" role="group" aria-label={t('เบอร์ผ้า Aida', 'Aida count')}>
+        <span>{t('ผ้า Aida เบอร์', 'Aida count')}</span>
+        <span className="seg">
+          {OWN_COUNTS.map((c) => (
+            <button key={c} type="button" className={area.count === c ? 'on' : ''} aria-pressed={area.count === c} onClick={() => onChange({ ...area, count: c })}>{c} ct</button>
+          ))}
+        </span>
+        <small className="hint">{t('เบอร์สูง ช่องเล็ก ได้รายละเอียดมากขึ้น', 'Higher count: smaller stitches, more detail')}</small>
+      </div>
+    </>
+  );
+}
+
 /** Beginner flow: choose fabric or a model → add a photo → pick one of three generated patterns. */
 export function QuickCreate() {
   const stash = useStash();
   const [step, setStep] = useState(1);
   const [target, setTarget] = useState<Target | null>(null);
+  /** the person's own fabric area (kept while they switch between it and the presets) */
+  const [area, setAreaState] = useState(OWN_START);
+  const [areaOpen, setAreaOpen] = useState(false);
+  const areaTarget = (a = area): Target => ({ kind: 'aida', cm: 0, count: a.count, box: { cols: a.cols, rows: a.rows } });
+  const setArea = (a: typeof area) => {
+    setAreaState(a);
+    if (target?.kind === 'aida' && target.box) setTarget(areaTarget(a));
+  };
   const [modelBusy, setModelBusy] = useState(false);
   const [modelErr, setModelErr] = useState('');
   const [src, setSrc] = useState<{ img: SourceImage; file: string; url: string; blob: Blob } | null>(null);
@@ -279,13 +324,26 @@ export function QuickCreate() {
             <p className="qc-sub">{t('ผ้า Aida', 'Aida fabric')} <span className="hint">· 14 ct</span></p>
             <div className="qc-options fabric">
               {FABRIC_SIZES.map((s) => (
-                <button key={s.cm} className="qc-option" onClick={() => { setTarget({ kind: 'aida', cm: s.cm }); setStep(2); }}>
+                <button key={s.cm} className="qc-option" onClick={() => { setTarget({ kind: 'aida', cm: s.cm, count: AIDA_COUNT }); setStep(2); }}>
                   <span className={`qc-fabric s${s.cm}`} aria-hidden="true" />
                   <b>{t(`ผ้า ${s.label()}`, `${s.label()} fabric`)}</b>
                   <small>{s.hint()}</small>
                 </button>
               ))}
+              <button className={'qc-option' + (areaOpen ? ' on' : '')} aria-expanded={areaOpen} onClick={() => setAreaOpen(!areaOpen)}>
+                <span className="qc-fabric own" aria-hidden="true"><Icon name="resize" size={26} /></span>
+                <b>{t('กำหนดขนาดเอง', 'Your own size')}</b>
+                <small>{t('ระบุกว้าง × สูง เป็น ซม. นิ้ว หรือจำนวนช่อง', 'Width × height in cm, inches or cells')}</small>
+              </button>
             </div>
+            {areaOpen && (
+              <div className="qc-area">
+                <AreaFields area={area} onChange={setArea} />
+                <button className="btn primary" onClick={() => { setTarget(areaTarget()); setStep(2); }}>
+                  {t('ใช้ขนาดนี้ แล้วเลือกรูป', 'Use this size, then add a photo')} <Icon name="check" size={16} />
+                </button>
+              </div>
+            )}
             <p className="qc-sub">{t('ชิ้นงานพิมพ์ 3 มิติ', '3D-printed piece')}</p>
             <div className="qc-options">
               {TEMPLATES.map((tpl) => (
@@ -356,14 +414,23 @@ export function QuickCreate() {
                 <div className="qc-inline" role="group" aria-label={t('ขนาดผ้า', 'Fabric size')}>
                   {t('ขนาดผ้า', 'Fabric size')}
                   <span className="seg">
-                    {FABRIC_SIZES.map((s) => (
-                      <button key={s.cm} className={target.cm === s.cm ? 'on' : ''} aria-pressed={target.cm === s.cm}
-                        onClick={() => setTarget({ kind: 'aida', cm: s.cm })} title={s.hint()}>
-                        {s.label()} · {s.cm} {t('ซม.', 'cm')}
-                      </button>
-                    ))}
+                    {FABRIC_SIZES.map((s) => {
+                      const on = !target.box && target.cm === s.cm;
+                      return (
+                        <button key={s.cm} className={on ? 'on' : ''} aria-pressed={on}
+                          onClick={() => setTarget({ kind: 'aida', cm: s.cm, count: AIDA_COUNT })} title={s.hint()}>
+                          {s.label()} · {s.cm} {t('ซม.', 'cm')}
+                        </button>
+                      );
+                    })}
+                    <button className={target.box ? 'on' : ''} aria-pressed={!!target.box} onClick={() => setTarget(areaTarget())}>
+                      {t('กำหนดเอง', 'Own size')}
+                    </button>
                   </span>
                 </div>
+              )}
+              {target?.kind === 'aida' && target.box && (
+                <div className="qc-area inline"><AreaFields area={area} onChange={setArea} /></div>
               )}
               <label className="qc-inline">
                 {t('ขนาดรูป', 'Picture size')} <b>{Math.round(scale * 100)}%</b>

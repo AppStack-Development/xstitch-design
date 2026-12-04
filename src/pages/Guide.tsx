@@ -63,7 +63,7 @@ function useSections(): Section[] {
         <>
           <p>{APP_NAME} ใช้ออกแบบลายปักแบบครอสติช (cross stitch) ทั้งบน<b>ผ้า Aida</b> และบน<b>ชิ้นงานพิมพ์ 3 มิติ</b>ที่เจาะรูไว้ให้ปัก เช่น พวงกุญแจ ที่คั่นหนังสือ หรือฝากล่อง</p>
           <ol>
-            <li>ที่หน้าแรก กด <b>“สร้างลายจากรูป”</b> (<Go to="quick">ง่ายที่สุด</Go>) หรือเลือกโหมดขั้นสูง <b>“ออกแบบอิสระ”</b> / <b>“ใช้โมเดลแม่แบบ”</b> หรือลอง<Go to="community">แกลเลอรีลายปัก</Go>ที่คนอื่นแชร์ไว้ ลายที่คุณสร้างหรือปักจะอยู่ใน <b>“ลายของฉัน”</b> ที่ปุ่ม <b>ของฉัน</b> มุมขวาบน</li>
+            <li>ที่หน้าแรก กด <b>“สร้างลายจากรูป”</b> (<Go to="quick">ง่ายที่สุด</Go>) หรือกด <b>“ออกแบบลายเอง”</b> ถ้าอยากกำหนดขนาด ผ้า และสีเอง (ในหน้านั้นเปลี่ยนไป <b>“ใช้โมเดลแม่แบบ”</b> ได้) หรือลอง<Go to="community">แกลเลอรีลายปัก</Go>ที่คนอื่นแชร์ไว้ ลายที่คุณสร้างหรือปักจะอยู่ใน <b>“ลายของฉัน”</b> ที่ปุ่ม <b>ของฉัน</b> มุมขวาบน</li>
             <li>เติมสีลงในช่องด้วยเครื่องมือวาด หรือแปลงจากรูปภาพ</li>
             <li>ใส่รายละเอียด เช่น ด้าย เข็ม วัสดุ ในแท็บ “รายละเอียด”</li>
             <li>พิมพ์แผนผัง แชร์ให้เพื่อน หรือเปิด <b>โหมดปัก</b> เพื่อติ๊กช่องที่ปักแล้วระหว่างปักจริง</li>
@@ -74,7 +74,7 @@ function useSections(): Section[] {
         <>
           <p>{APP_NAME} lets you design cross stitch patterns for both <b>Aida fabric</b> and <b>3D-printed pieces</b> with stitch holes, such as keychains, bookmarks or box lids.</p>
           <ol>
-            <li>On the home page, tap <b>“Pattern from a photo”</b> (<Go to="quick">the easiest way</Go>), pick an advanced mode, <b>“Free design”</b> or <b>“Use a template”</b>, or try one of the <Go to="community">community patterns</Go> others have shared. Patterns you make or stitch are in <b>“My patterns”</b>, behind the <b>My stuff</b> button at the top right.</li>
+            <li>On the home page, tap <b>“Pattern from a photo”</b> (<Go to="quick">the easiest way</Go>), tap <b>“Design your own”</b> to choose the size, fabric and colors yourself (that page can switch to <b>“Use a template”</b>), or try the <Go to="community">pattern gallery</Go> others have shared. Patterns you make or stitch are in <b>“My patterns”</b>, behind the <b>My stuff</b> button at the top right.</li>
             <li>Fill in the cells with the drawing tools, or convert an image.</li>
             <li>Add details such as thread, needle and materials in the “Details” tab.</li>
             <li>Print the chart, share it with a friend, or open <b>Stitch mode</b> to tick off cells as you stitch.</li>
@@ -90,7 +90,7 @@ function useSections(): Section[] {
         <>
           <p>วิธีที่ง่ายที่สุดสำหรับมือใหม่ กด <b>“สร้างลายจากรูป”</b> ที่หน้าแรก แล้วทำ 3 ขั้นตอน:</p>
           <ol>
-            <li><b>ปักบนอะไร</b> เลือกผ้า Aida ขนาดเล็ก/กลาง/ใหญ่ หรือชิ้นงาน 3D จากแม่แบบ หรือไฟล์ STL / 3MF ของคุณ</li>
+            <li><b>ปักบนอะไร</b> เลือกผ้า Aida ขนาดเล็ก/กลาง/ใหญ่ หรือ <b>“กำหนดขนาดเอง”</b> (ระบุพื้นที่กว้าง × สูงเป็น ซม. นิ้ว หรือจำนวนช่อง และเลือกเบอร์ผ้า) หรือชิ้นงาน 3D จากแม่แบบ หรือไฟล์ STL / 3MF ของคุณ</li>
             <li><b>เลือกรูป</b> เลือกจากเครื่อง ถ่ายรูปด้วยมือถือ ลากมาวาง หรือวางรูปที่คัดลอกไว้</li>
             <li><b>เลือกแบบ</b> ระบบสร้างลายให้สูงสุด 3 แบบ (ง่าย / สมดุล / ละเอียด) ต่างกันที่จำนวนสี กด “ใช้แบบนี้” กับแบบที่ชอบ</li>
           </ol>
@@ -100,7 +100,7 @@ function useSections(): Section[] {
         <>
           <p>The easiest way for beginners. Tap <b>“Pattern from a photo”</b> on the home page and follow 3 steps:</p>
           <ol>
-            <li><b>Stitch on</b>: small, medium or large Aida fabric, a 3D-printed template, or your own STL / 3MF file.</li>
+            <li><b>Stitch on</b>: small, medium or large Aida fabric, <b>“Your own size”</b> (an area in cm, inches or cells, on the Aida count you choose), a 3D-printed template, or your own STL / 3MF file.</li>
             <li><b>Photo</b>: pick one from your device, take one with your phone, drop it in, or paste it.</li>
             <li><b>Pick a result</b>: the app makes up to 3 patterns (Simple / Balanced / Detailed) with different numbers of colors. Tap “Use this” on the one you like.</li>
           </ol>
@@ -169,7 +169,7 @@ function useSections(): Section[] {
         <>
           <p>เหมาะกับการปักบนผ้า หรือวางแผนลายก่อนเลือกชิ้นงาน</p>
           <ol>
-            <li>ตั้งชื่อลาย แล้วเลือกขนาดตาราง (มีขนาดสำเร็จรูป 20×20 ถึง 100×100 หรือกำหนดเองได้ถึง 200×200 ช่อง)</li>
+            <li>ตั้งชื่อลาย แล้วกำหนดขนาดพื้นที่ออกแบบเป็น <b>ช่อง ซม. หรือนิ้ว</b> (มีขนาดสำเร็จรูปให้กดในแต่ละหน่วย ได้ถึง 200×200 ช่อง) ถ้ากรอกเป็น ซม. หรือนิ้ว แล้วเปลี่ยนเบอร์ผ้า ขนาดชิ้นงานจะเท่าเดิม จำนวนช่องจะปรับตาม</li>
             <li>เลือกพื้นที่จะใช้ปัก: <b>ผ้า Aida</b> (11–20 ct), <b>Plastic canvas</b> (7 ct), <b>ชิ้นงานพิมพ์ 3 มิติ</b> หรือกำหนดระยะห่างเอง</li>
             <li>ระบบคำนวณขนาดชิ้นงานจริง (มม.) และแนะนำเบอร์เข็มกับจำนวนเส้นด้ายให้</li>
             <li>กด <b>สร้างลาย</b> เพื่อเข้าหน้าออกแบบ</li>
@@ -179,7 +179,7 @@ function useSections(): Section[] {
         <>
           <p>Great for stitching on fabric, or for planning a pattern before you pick a piece.</p>
           <ol>
-            <li>Name your pattern, then choose a grid size (presets from 20×20 to 100×100, or a custom size up to 200×200 cells).</li>
+            <li>Name your pattern, then set the design area in <b>cells, cm or inches</b> (each unit has quick sizes; up to 200×200 cells). A size typed in cm or inches stays the same when you change the fabric count; the number of cells follows.</li>
             <li>Choose what you’ll stitch on: <b>Aida fabric</b> (11–20 ct), <b>Plastic canvas</b> (7 ct), a <b>3D-printed piece</b>, or a custom spacing.</li>
             <li>The app works out the finished size (mm) and suggests a needle size and number of thread strands.</li>
             <li>Press <b>Create pattern</b> to open the editor.</li>

@@ -210,8 +210,12 @@ export function Home() {
             'Turn a photo into a pattern, design one cell by cell, or pick one someone shared, then stitch it on fabric or a 3D-printed piece. Free, no sign-up.')}</p>
           <div className="btn-row hero-actions">
             <a className="btn primary" href="#/quick"><Icon name="image" size={16} /> {t('สร้างลายจากรูป', 'Pattern from a photo')}</a>
-            <a className="btn" href="#/community"><Icon name="people" size={16} /> {t('ดูแกลเลอรีลายปัก', 'Browse the gallery')}</a>
+            <a className="btn" href="#/new/free"><Icon name="pencil" size={16} /> {t('ออกแบบลายเอง', 'Design your own')}</a>
           </div>
+          <p className="hero-choice">
+            {t(<><span><b>จากรูป</b> เสร็จใน 3 ขั้นตอน</span><span><b>ออกแบบเอง</b> กำหนดขนาด ผ้า และสีได้ทุกอย่าง</span></>,
+              <><span><b>From a photo:</b> done in 3 steps</span><span><b>Design your own:</b> choose the size, fabric and colors yourself</span></>)}
+          </p>
         </div>
         <HeroStitch />
       </section>

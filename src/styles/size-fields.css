@@ -1,0 +1,24 @@
+/* ================================================================
+   SizeFields: width × height in cells / cm / inches
+   (Quick create "own size", Design your own)
+   ================================================================ */
+.sz { display: flex; flex-direction: column; gap: 8px; }
+.sz-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.sz-title { font-size: 13px; font-weight: 600; color: var(--ink); }
+.sz-head .seg button { min-width: 52px; }
+.sz-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 8px; }
+.sz .sz-field { display: flex; flex-direction: column; gap: 3px; flex: 0 0 auto; margin: 0; font-size: 12px; font-weight: 500; color: var(--ink-2); }
+/* beats the site-wide `label > input { width: 100% }` */
+.sz .sz-row label.sz-field > input.sz-num { width: 96px; font-variant-numeric: tabular-nums; }
+.sz-x, .sz-unit { padding-bottom: 9px; color: var(--ink-2); font-size: 14px; }
+.sz-unit { margin-right: 4px; }
+.sz-lock { align-self: flex-end; margin-bottom: 3px; }
+.sz-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.sz-hint, .sz-note { margin: 0; font-size: 12.5px; }
+.sz-hint.warn { color: #8a5200; }
+
+@media (max-width: 600px) {
+  .sz .sz-row label.sz-field > input.sz-num { width: 84px; min-height: 42px; font-size: 16px; } /* 16px: no zoom-on-focus in iOS */
+  .sz-x, .sz-unit { padding-bottom: 11px; }
+  .sz-head .seg button { min-height: 38px; }
+}

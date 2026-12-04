@@ -8,6 +8,7 @@ import { fabricDef, fabricLabel, fabricOf, fabricPatch } from '../lib/fabrics';
 import { Thumb } from './Thumb';
 import { Icon } from './Icon';
 import { t } from '../lib/i18n';
+import { SIZE_UNITS, fromCells, sizeText, toCells as unitToCells, unitLabel, useSizeUnit } from '../lib/units';
 import { convertImage, loadSourceImage, type SourceImage } from '../lib/imageImport';
 import { changesSince, type SourcePhoto } from '../lib/sourcePhoto';
 
@@ -71,7 +72,7 @@ export function ResizeDialog({ pattern: p, photo, onApply, onClose }: {
     const k = startKind(p);
     return k.kind === 'tpl' && !k.def.model ? templateDims(k.def, p) : { w: p.cols, h: p.rows };
   });
-  const [unit, setUnit] = useState<'cells' | 'cm'>('cells');
+  const [unit, setUnit] = useSizeUnit();
   const [fab, setFab] = useState<FabricValue>(() => {
     const f = fabricOf(p.details);
     return p.details.baseType === 'aida' ? { fabric: f.def.id, count: f.count, over: f.over } : { fabric: 'aida', count: 14, over: 1 };
@@ -177,7 +178,8 @@ export function ResizeDialog({ pattern: p, photo, onApply, onClose }: {
     const nh = Math.max(min, Math.min(kind.kind === 'tpl' ? max * 2 : max, Math.round(h)));
     setDims((d) => ({ h: nh, w: aspectLocked ? Math.max(min, Math.min(max, Math.round((nh * d.w) / d.h))) : d.w }));
   };
-  const toCells = (v: number) => (unit === 'cells' ? v : (v * 10) / target.pitchMm);
+  const toCells = (v: number) => unitToCells(v, target.pitchMm, unit);
+  const inUnit = (cells: number) => +fromCells(cells, target.pitchMm, unit).toFixed(1);
   const pickModel = (k: Kind) => {
     setKind(k);
     setMode(startMode);
@@ -261,15 +263,16 @@ export function ResizeDialog({ pattern: p, photo, onApply, onClose }: {
                 <div className="rz-sizehead">
                   <h4>{t('ขนาด', 'Size')}</h4>
                   <div className="seg" role="group" aria-label={t('หน่วย', 'Unit')}>
-                    <button className={unit === 'cells' ? 'on' : ''} onClick={() => setUnit('cells')}>{t('ช่อง', 'cells')}</button>
-                    <button className={unit === 'cm' ? 'on' : ''} onClick={() => setUnit('cm')}>{t('ซม.', 'cm')}</button>
+                    {SIZE_UNITS.map((u) => (
+                      <button key={u} className={unit === u ? 'on' : ''} aria-pressed={unit === u} onClick={() => setUnit(u)}>{unitLabel(u)}</button>
+                    ))}
                   </div>
                 </div>
                 <div className="rz-size">
-                  <SizeBox label={t('กว้าง', 'Width')} step={unit === 'cells' ? 1 : 0.1} value={unit === 'cells' ? dims.w : +cm(target.cols).toFixed(1)} onCommit={(v) => setW(toCells(v))} />
+                  <SizeBox label={t('กว้าง', 'Width')} step={unit === 'cells' ? 1 : 0.1} value={unit === 'cells' ? dims.w : inUnit(target.cols)} onCommit={(v) => setW(toCells(v))} />
                   <span>×</span>
-                  <SizeBox label={t('สูง', 'Height')} step={unit === 'cells' ? 1 : 0.1} value={unit === 'cells' ? dims.h : +cm(target.rows).toFixed(1)} onCommit={(v) => setH(toCells(v))} />
-                  <span className="muted">{unit === 'cells' ? t('ช่อง', 'cells') : t('ซม.', 'cm')}</span>
+                  <SizeBox label={t('สูง', 'Height')} step={unit === 'cells' ? 1 : 0.1} value={unit === 'cells' ? dims.h : inUnit(target.rows)} onCommit={(v) => setH(toCells(v))} />
+                  <span className="muted">{unitLabel(unit)}</span>
                   {kind.kind === 'free' && (
                     <button className={'chip' + (lock ? ' on' : '')} aria-pressed={lock} onClick={() => setLock(!lock)}>{t('ล็อกสัดส่วน', 'Lock ratio')}</button>
                   )}
@@ -277,12 +280,10 @@ export function ResizeDialog({ pattern: p, photo, onApply, onClose }: {
                 <div className="rz-chips">
                   {unit === 'cells'
                     ? [0.5, 2, 3].map((k) => <button key={k} className="chip" onClick={() => setW(p.cols * k)}>{k === 0.5 ? '½×' : `${k}×`}</button>)
-                    : [5, 7, 10, 15].map((c) => <button key={c} className="chip" onClick={() => setW((c * 10) / target.pitchMm)}>{c} {t('ซม.', 'cm')}</button>)}
+                    : (unit === 'cm' ? [5, 7, 10, 15] : [2, 3, 4, 6]).map((c) => <button key={c} className="chip" onClick={() => setW(toCells(c))}>{c} {unitLabel(unit)}</button>)}
                 </div>
                 <p className="hint">
-                  {unit === 'cells'
-                    ? t(`≈ ${cm(target.cols).toFixed(1)} × ${cm(target.rows).toFixed(1)} ซม.`, `≈ ${cm(target.cols).toFixed(1)} × ${cm(target.rows).toFixed(1)} cm`)
-                    : t(`= ${target.cols} × ${target.rows} ช่อง`, `= ${target.cols} × ${target.rows} cells`)}
+                  {SIZE_UNITS.filter((u) => u !== unit).map((u) => (u === 'cells' ? '= ' : '≈ ') + sizeText(target.cols, target.rows, target.pitchMm, u)).join(' · ')}
                   {kind.kind === 'tpl' && t(` · แบบนี้ปรับได้ ${min}–${max} ช่อง${kind.def.lockAspect ? ' สัดส่วนคงที่' : ''}`, ` · this model takes ${min}–${max} cells${kind.def.lockAspect ? ', fixed ratio' : ''}`)}
                 </p>
               </>
