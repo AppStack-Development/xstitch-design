@@ -20,6 +20,9 @@ export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
 
+/** A palette colour with no thread code (a custom colour): it can't be looked up or bought by number. */
+export const hasNoCode = (c: Pick<ThreadColor, 'code'>) => !c.code.trim();
+
 export function makeThread(
   partial: Partial<ThreadColor> & { hex: string },
   palette: ThreadColor[],

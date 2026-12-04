@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Pattern } from '../types';
 import { computeStats, fmtInch, fmtMm } from '../lib/stats';
 import { BASE_LABEL, DIFFICULTY_LABEL, STITCH_LABEL } from '../lib/pattern';
-import { contrastText } from '../lib/threads';
+import { contrastText, hasNoCode } from '../lib/threads';
 import { ChartSVG, type ChartMode } from '../components/ChartSVG';
 import { Thumb } from '../components/Thumb';
 import { Icon } from '../components/Icon';
@@ -48,6 +48,7 @@ export function PrintView({ pattern: p, backHref = '#/', onBack }: Props) {
   }, []);
   const d = p.details;
   const used = stats.colors.filter((c) => c.count > 0);
+  const noCode = used.filter((c) => hasNoCode(p.palette[c.index])).length;
   const area = stats.piece ?? { x0: 0, y0: 0, x1: p.cols - 1, y1: p.rows - 1 };
 
   // split the chart into A4-sized pages
@@ -102,6 +103,14 @@ export function PrintView({ pattern: p, backHref = '#/', onBack }: Props) {
         <div className="spacer" />
         <button className="btn primary" onClick={() => window.print()}><Icon name="print" size={16} /> {t('พิมพ์ / บันทึก PDF', 'Print / save PDF')}</button>
       </div>
+
+      {/* only from the editor: shared and gallery patterns can't be changed by the person printing them */}
+      {!onBack && noCode > 0 && (
+        <div className="print-nocode no-print" role="status">
+          <span>{t(`${noCode} สีในลายนี้ไม่มีรหัสด้าย จึงหาซื้อยาก`, `${noCode} ${noCode === 1 ? 'colour' : 'colours'} in this pattern ${noCode === 1 ? 'has' : 'have'} no thread code, so ${noCode === 1 ? 'it’s' : 'they’re'} hard to buy`)}</span>
+          <a className="btn sm" href={backHref}><Icon name="palette" size={14} /> {t('เปลี่ยนเป็นด้าย DMC ในหน้าออกแบบ', 'Change to DMC threads in the editor')}</a>
+        </div>
+      )}
 
       <div className="sheet">
         <header className="sheet-head">

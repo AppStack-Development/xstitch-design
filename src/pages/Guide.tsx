@@ -311,7 +311,8 @@ function useSections(): Section[] {
           <ul>
             <li><b>เลือกจากด้าย DMC</b> คลังด้าย DMC 437 สี ค้นหาด้วยรหัสหรือชื่อ (เช่น 310, red) และกรองตามโทนสี สีที่มีในจานแล้วจะมีขีดเส้นใต้</li>
             <li><b>หาด้ายที่ใกล้สีนี้</b> เลือกสีที่ต้องการ ระบบจะแสดงด้าย DMC ที่ใกล้ที่สุด 6 สี</li>
-            <li><b>สีกำหนดเอง</b> เลือกสีใดก็ได้ แล้วกดไอคอนดินสอเพื่อแก้ชื่อ ยี่ห้อ รหัส และสัญลักษณ์ในแผนผัง ถ้ายังไม่ใช่ด้าย DMC จะมีปุ่ม “ใช้สีนี้” เพื่อเปลี่ยนเป็นด้ายที่ใกล้ที่สุด</li>
+            <li><b>สีกำหนดเอง</b> เลือกสีใดก็ได้ แล้วกดไอคอนดินสอเพื่อแก้ชื่อ ยี่ห้อ รหัส และสัญลักษณ์ในแผนผัง สีที่ไม่มีรหัสด้ายจะมีป้าย <b>“ไม่มีรหัส”</b> และหลังเลือกสีจะมีด้าย DMC ที่ใกล้เคียง 3 สีให้กดเปลี่ยนได้ทันที (บอกว่าใกล้แค่ไหน) หรือกด “ใช้สีเดิม” ถ้ามีหลายสี กด <b>“เปลี่ยนเป็น DMC ที่ใกล้ที่สุด”</b> ด้านบนรายการสีเพื่อเปลี่ยนทีเดียว (กดเลิกทำได้) จะได้หาซื้อด้ายตามรหัสได้ง่าย</li>
+            <li><b>รวมสี</b> ถ้าสองสีในรายการกลายเป็นด้ายเดียวกัน (รหัสเดียวกัน หรือสีกำหนดเองที่เป็นสีเดียวกัน) จะมีปุ่ม <b>“รวมเป็นสีเดียว”</b> ให้กด หรือกด “แยกไว้” ถ้าตั้งใจให้แยก และอยากรวมสีที่ต่างกันก็ได้ ที่ไอคอนดินสอ → <b>“รวมเข้ากับสีอื่น”</b> ช่องที่ปักและช่องที่ติ๊กว่าปักแล้วจะนับรวมในสีเดียว (กดเลิกทำได้)</li>
           </ul>
           <Note>สีบนจอเป็นค่าประมาณ ควรเทียบกับการ์ดสีด้ายจริงก่อนซื้อ</Note>
         </>,
@@ -320,7 +321,8 @@ function useSections(): Section[] {
           <ul>
             <li><b>Pick DMC thread</b> A library of 437 DMC colors. Search by code or name (e.g. 310, red) and filter by hue. Colors already in your palette are underlined.</li>
             <li><b>Find the closest thread</b> Pick any color and the app shows the 6 closest DMC threads.</li>
-            <li><b>Custom color</b> Pick any color, then tap the pencil icon to edit its name, brand, code and chart symbol. If it isn’t a DMC thread yet, a “Use this” button swaps it for the closest one.</li>
+            <li><b>Custom color</b> Pick any color, then tap the pencil icon to edit its name, brand, code and chart symbol. A colour with no thread code gets a <b>“No code”</b> tag, and after you pick it the 3 closest DMC threads appear (with how close each is), one tap to switch, or “Keep my colour”. With several, <b>“Change to closest DMC”</b> above the colour list switches them all at once (you can undo it), so every thread can be bought by its number.</li>
+            <li><b>Merge colours</b> When two colours in the list become the same thread (same code, or the same custom colour), a <b>“Merge”</b> button appears; “Keep apart” leaves them as they are. To merge two different colours, tap the pencil → <b>“Merge into another colour”</b>. Their stitches and stitched marks then count as one colour (you can undo it).</li>
           </ul>
           <Note>On-screen colors are approximate. Compare with a real thread color card before you buy.</Note>
         </>,
