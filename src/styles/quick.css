@@ -72,6 +72,7 @@
 .qc-inline { display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink-2); flex-wrap: wrap; }
 .qc-inline select { padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line-2); background-color: var(--paper); }
 .qc-inline input[type=range] { width: 140px; }
+.qc-shade-note { flex-basis: 100%; margin-top: -4px; color: var(--ink-2); font-size: 12.5px; line-height: 1.45; }
 .qc-variants { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; transition: opacity .15s; }
 .qc-variants.busy { opacity: .55; }
 .qc-variant { display: flex; flex-direction: column; border-radius: var(--radius); border: 1px solid var(--line); background: var(--paper); overflow: hidden; }
@@ -112,6 +113,13 @@
   .qc-variant-body { min-width: 0; padding: 10px; }
   .qc-variant > .btn { flex-basis: 100%; margin: 0 10px 10px; }
   .qc-result { grid-template-columns: 1fr; }
+  /* four fabric sizes don't fit one row on a phone: 2 × 2 */
+  .qc-fabric-size { width: 100%; }
+  .qc-fabric-size .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .qc-fabric-size .seg button + button { border-left: 0; }
+  .qc-fabric-size .seg button:nth-child(even) { border-left: 1px solid var(--line); }
+  .qc-fabric-size .seg button:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .qc-controls .seg button { min-height: 38px; }
 }
 @media (max-width: 420px) {
   .qc-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

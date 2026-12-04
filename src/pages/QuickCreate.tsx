@@ -42,6 +42,13 @@ const FABRIC_SIZES = [
 ];
 /** Colour budgets tried for each photo; results are then ordered by the colours they really use. */
 const BUDGETS = [4, 8, 14];
+
+/** soft shading (dithering strength, lib/imageImport.ts) */
+const SHADING = [
+  { v: 0, label: () => t('ปกติ', 'Normal') },
+  { v: 0.5, label: () => t('นุ่ม', 'Soft') },
+  { v: 1, label: () => t('นุ่มมาก', 'Very soft') },
+];
 const LABELS = {
   simple: { label: () => t('ง่าย', 'Simple'), hint: () => t('สีน้อย ปักง่าย', 'few colors, easy') },
   balanced: { label: () => t('สมดุล', 'Balanced'), hint: () => t('แนะนำ', 'recommended') },
@@ -176,6 +183,7 @@ export function QuickCreate() {
   const [useOwn, setUseOwn] = useState(() => stash.codes.size > 0);
   const [extra, setExtra] = useState(0);
   const [scale, setScale] = useState(1);
+  const [shade, setShade] = useState(0);
   const [variants, setVariants] = useState<{ p: Pattern; poor: number; used: number; opts: ImportOpts }[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<Pattern | null>(null);
@@ -250,7 +258,7 @@ export function QuickCreate() {
       const all = BUDGETS.map((colors) => {
         const p = basePattern(target, src.img, baseName);
         const opts: ImportOpts = {
-          ...DEFAULT_IMPORT, colors, scale,
+          ...DEFAULT_IMPORT, colors, scale, dither: shade,
           paletteMode: own ? 'stash' : 'dmc', stash: [...stash.codes], stashExtra: extra,
         };
         const r = convertImage(src.img, p, opts);
@@ -262,7 +270,7 @@ export function QuickCreate() {
       setBusy(false);
     }, 30);
     return () => clearTimeout(id);
-  }, [step, src, target, own, extra, scale, stash.codes, baseName]);
+  }, [step, src, target, own, extra, scale, shade, stash.codes, baseName]);
 
   const choose = (p: Pattern, opts: ImportOpts) => {
     const name = baseName ? t(`ลายจากรูป ${baseName}`, `${baseName} pattern`) : t('ลายจากรูป', 'Photo pattern');
@@ -411,7 +419,7 @@ export function QuickCreate() {
                 </label>
               )}
               {target?.kind === 'aida' && (
-                <div className="qc-inline" role="group" aria-label={t('ขนาดผ้า', 'Fabric size')}>
+                <div className="qc-inline qc-fabric-size" role="group" aria-label={t('ขนาดผ้า', 'Fabric size')}>
                   {t('ขนาดผ้า', 'Fabric size')}
                   <span className="seg">
                     {FABRIC_SIZES.map((s) => {
@@ -436,6 +444,19 @@ export function QuickCreate() {
                 {t('ขนาดรูป', 'Picture size')} <b>{Math.round(scale * 100)}%</b>
                 <input type="range" min={0.6} max={1.3} step={0.05} value={scale} onChange={(e) => setScale(+e.target.value)} />
               </label>
+              <div className="qc-inline" role="group" aria-label={t('แสงเงา', 'Shading')}>
+                {t('แสงเงา', 'Shading')}
+                <span className="seg">
+                  {SHADING.map((s) => (
+                    <button key={s.v} className={shade === s.v ? 'on' : ''} aria-pressed={shade === s.v} onClick={() => setShade(s.v)}>{s.label()}</button>
+                  ))}
+                </span>
+              </div>
+              <small className="qc-shade-note">
+                {shade
+                  ? t('ด้ายสีใกล้กันจะสลับกันเป็นจุดๆ ให้แสงเงาไล่นุ่มขึ้น แต่ต้องเปลี่ยนด้ายบ่อยขึ้น', 'Neighbouring threads alternate in dots so shading blends smoothly, but you change thread more often')
+                  : t('รูปถ่ายที่มีแสงเงา เช่น หน้าคน ท้องฟ้า ลอง “นุ่ม” ได้ แสงเงาจะไล่สีแทนการเป็นแถบ', 'For photos with light and shade, like faces or skies, try “Soft”: shading blends instead of showing bands')}
+              </small>
             </div>
 
             <div className={'qc-variants' + (busy ? ' busy' : '')} aria-busy={busy}>

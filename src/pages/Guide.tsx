@@ -92,7 +92,7 @@ function useSections(): Section[] {
           <ol>
             <li><b>ปักบนอะไร</b> เลือกผ้า Aida ขนาดเล็ก/กลาง/ใหญ่ หรือ <b>“กำหนดขนาดเอง”</b> (ระบุพื้นที่กว้าง × สูงเป็น ซม. นิ้ว หรือจำนวนช่อง และเลือกเบอร์ผ้า) หรือชิ้นงาน 3D จากแม่แบบ หรือไฟล์ STL / 3MF ของคุณ</li>
             <li><b>เลือกรูป</b> เลือกจากเครื่อง ถ่ายรูปด้วยมือถือ ลากมาวาง หรือวางรูปที่คัดลอกไว้</li>
-            <li><b>เลือกแบบ</b> ระบบสร้างลายให้สูงสุด 3 แบบ (ง่าย / สมดุล / ละเอียด) ต่างกันที่จำนวนสี กด “ใช้แบบนี้” กับแบบที่ชอบ</li>
+            <li><b>เลือกแบบ</b> ระบบสร้างลายให้สูงสุด 3 แบบ (ง่าย / สมดุล / ละเอียด) ต่างกันที่จำนวนสี กด “ใช้แบบนี้” กับแบบที่ชอบ ถ้าเป็นรูปถ่ายที่มีแสงเงา เช่น หน้าคนหรือท้องฟ้า ลองเลือก <b>แสงเงา “นุ่ม”</b> หรือ “นุ่มมาก” ด้ายสีใกล้กันจะสลับกันเป็นจุดๆ ให้สีไล่นุ่มแทนการเป็นแถบ แต่ต้องเปลี่ยนด้ายบ่อยขึ้น</li>
           </ol>
           <p>เปิด <b>“ใช้เฉพาะด้ายที่ฉันมี”</b> เพื่อให้ลายใช้แต่ด้ายใน <Go to="threads">ด้ายของฉัน</Go> และเลือกได้ว่าจะยอมซื้อสีเพิ่มกี่สี เมื่อได้ลายแล้วจะเห็นรายการ <b>ด้ายที่ต้องซื้อ</b> (คัดลอกไปส่งใน LINE ได้) และปุ่มเริ่มปัก พิมพ์แผนผัง ดาวน์โหลด STL หรือปรับละเอียดในหน้าออกแบบ</p>
           <Tip>รูปการ์ตูน โลโก้ หรือรูปที่พื้นหลังเรียบจะได้ผลดีที่สุด ถ้ายังไม่พอใจ ปรับ “ขนาดรูป” หรือเปลี่ยนรูปได้ทันที</Tip>
@@ -102,7 +102,7 @@ function useSections(): Section[] {
           <ol>
             <li><b>Stitch on</b>: small, medium or large Aida fabric, <b>“Your own size”</b> (an area in cm, inches or cells, on the Aida count you choose), a 3D-printed template, or your own STL / 3MF file.</li>
             <li><b>Photo</b>: pick one from your device, take one with your phone, drop it in, or paste it.</li>
-            <li><b>Pick a result</b>: the app makes up to 3 patterns (Simple / Balanced / Detailed) with different numbers of colors. Tap “Use this” on the one you like.</li>
+            <li><b>Pick a result</b>: the app makes up to 3 patterns (Simple / Balanced / Detailed) with different numbers of colors. Tap “Use this” on the one you like. For photos with light and shade, like faces or skies, try <b>Shading “Soft”</b> or “Very soft”: neighbouring threads alternate in dots so colors blend instead of showing bands, but you change thread more often.</li>
           </ol>
           <p>Turn on <b>“Use only threads I have”</b> to build the pattern from the threads in <Go to="threads">My threads</Go>, and choose how many new colors you’re willing to buy. When it’s ready you’ll see the <b>threads to buy</b> (copy the list into a chat) plus buttons to start stitching, print the chart, download an STL, or fine-tune it in the editor.</p>
           <Tip>Cartoons, logos and photos with a plain background work best. Not happy? Change the “Picture size” or try another photo.</Tip>
