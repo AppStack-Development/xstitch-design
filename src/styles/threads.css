@@ -19,6 +19,46 @@
 .th-empty ul { margin: 8px 0 6px; padding-left: 20px; font-size: 14px; line-height: 1.6; }
 .th-empty li + li { margin-top: 4px; }
 
+/* the threads you have, at the top: each one removable with × */
+.th-mine-box { border: 1.5px solid #2f7d4f55; background: #2f7d4f0a; border-radius: 14px; padding: 12px 14px 14px; }
+.th-mine-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 10px; }
+.th-mine-head h3 { font-size: 16px; display: flex; align-items: baseline; gap: 8px; }
+.th-mine-n { font-size: 13px; font-weight: 600; color: var(--ok); font-variant-numeric: tabular-nums; }
+.th-autosave { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--ok); }
+.th-autosave svg { stroke-width: 3; }
+.th-mine-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.th-own-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 2px 0 5px; max-width: 220px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--paper); font-size: 12.5px;
+}
+.th-own-chip.new { animation: th-new .9s ease-out; }
+@keyframes th-new { from { box-shadow: 0 0 0 4px #2f7d4f66; border-color: var(--ok); } }
+.th-own-chip i { width: 24px; height: 24px; border-radius: 50%; border: 1px solid #0003; flex-shrink: 0; }
+.th-own-code { font: 600 12.5px 'IBM Plex Mono', monospace; white-space: nowrap; }
+.th-own-name { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.th-own-chip button {
+  display: grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--ink-2); cursor: pointer;
+}
+.th-own-chip button:hover { background: #b3261e14; color: var(--err); }
+.th-own-chip button:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.th-mine-more { margin-top: 10px; font-size: 13px; }
+
+/* "saved" note: shows a tap was kept even when the top section is scrolled away */
+.th-toast {
+  position: fixed; left: 0; right: 0; margin-inline: auto; width: max-content; bottom: max(20px, env(safe-area-inset-bottom)); z-index: 50;
+  display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 32px); padding: 8px 8px 8px 14px; min-height: 40px;
+  border-radius: 999px; background: var(--ink); color: #fff; font-size: 13.5px; box-shadow: 0 6px 20px #0003;
+  animation: th-toast-in .16s ease-out;
+}
+.th-toast > svg { color: #8fd9a8; stroke-width: 3; flex-shrink: 0; }
+.th-toast span { padding-right: 6px; }
+.th-toast button {
+  flex-shrink: 0; white-space: nowrap; border: 0; border-radius: 999px; padding: 0 12px; height: 30px; background: #ffffff22; color: #fff; font-weight: 600; cursor: pointer;
+}
+.th-toast button:hover { background: #ffffff33; }
+@keyframes th-toast-in { from { opacity: 0; transform: translateY(8px); } }
+
 .th-quick { display: flex; flex-direction: column; gap: 6px; }
 .th-quick > label { font-size: 13px; }
 .th-quick-row { display: flex; gap: 8px; }
@@ -70,6 +110,10 @@
   .th-hues::-webkit-scrollbar { display: none; }
   .th-hues .chip { min-height: 40px; }
   .th-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+  .th-mine-box { padding: 10px 12px 12px; }
+  .th-own-name { display: none; }
+  .th-own-chip { height: 36px; }
+  .th-own-chip button { width: 32px; height: 32px; }
 }
 @media (max-width: 380px) {
   .threads-page .site-head h2 { font-size: 16px; }

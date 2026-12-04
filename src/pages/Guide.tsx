@@ -115,7 +115,7 @@ function useSections(): Section[] {
         <>
           <p>บันทึกด้าย DMC ที่คุณมีอยู่แล้ว (แค่มีหรือไม่มี ไม่ต้องนับจำนวน) กดปุ่ม <b>“ของฉัน”</b> (ไอคอนรูปคน มุมขวาบน) แล้วกด <b>“จัดการด้าย”</b> ในการ์ด “ด้ายของฉัน” ใช้ได้โดยไม่ต้องเข้าสู่ระบบ</p>
           <ul>
-            <li>ค้นหาด้วยรหัสหรือชื่อ แล้วแตะสีที่มีเพื่อติ๊ก หรือพิมพ์หลายรหัสพร้อมกัน เช่น <Kbd>310, 321, 666</Kbd></li>
+            <li>ค้นหาด้วยรหัสหรือชื่อ แล้วแตะสีที่มีเพื่อติ๊ก หรือพิมพ์หลายรหัสพร้อมกัน เช่น <Kbd>310, 321, 666</Kbd> บันทึกให้ทันที สีที่มีจะขึ้นในกล่อง <b>“ด้ายที่ฉันมี”</b> ด้านบน กด × ที่สีนั้นเพื่อเอาออก</li>
             <li>ตอนสร้างลายจากรูปหรือแปลงรูปในหน้าออกแบบ เลือก “ด้ายที่ฉันมี” ได้ ลายจะใช้ด้ายเดิมก่อน</li>
             <li>ในหน้าออกแบบและแผนผังที่พิมพ์ ด้ายที่มีแล้วจะมีเครื่องหมาย ✓ เพื่อให้รู้ว่าต้องซื้ออะไรเพิ่ม</li>
           </ul>
@@ -124,7 +124,7 @@ function useSections(): Section[] {
         <>
           <p>Record the DMC threads you already own (just have or don’t have, no counting): tap <b>“My stuff”</b> (the person icon, top right), then <b>“Manage threads”</b> on the “My threads” card. No account needed.</p>
           <ul>
-            <li>Search by code or name and tap the colors you have, or type several codes at once, e.g. <Kbd>310, 321, 666</Kbd>.</li>
+            <li>Search by code or name and tap the colors you have, or type several codes at once, e.g. <Kbd>310, 321, 666</Kbd>. It’s saved right away: your colors appear in <b>“Threads I have”</b> at the top, where × removes one.</li>
             <li>When you make a pattern from a photo, or use Image to pattern in the editor, choose “My threads” and the pattern uses threads you already own first.</li>
             <li>In the editor and on the printed chart, threads you own get a ✓, so you can see what’s left to buy.</li>
           </ul>

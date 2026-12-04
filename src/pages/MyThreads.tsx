@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { StitchArt } from '../components/StitchArt';
 import { askConfirm } from '../components/ConfirmDialog';
 import { DMC_LIBRARY, DMC_SORTED, contrastText } from '../lib/threads';
@@ -63,6 +63,10 @@ function parseCodes(text: string): { known: string[]; unknown: string[] } {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+const DMC_BY_CODE = new Map(DMC_LIBRARY.map((d) => [d.code, d]));
+/** owned colours shown in the top section before "ดูทั้งหมด" */
+const MINE_PREVIEW = 24;
+
 export function MyThreads() {
   const stash = useStash();
   const { codes } = stash;
@@ -71,8 +75,40 @@ export function MyThreads() {
   const [mineOnly, setMineOnly] = useState(false);
   const [quick, setQuick] = useState('');
   const [msg, setMsg] = useState<{ text: string; warn?: boolean } | null>(null);
+  /** colours added while on this page, newest first: they lead the top section so a tap shows up there */
+  const [recent, setRecent] = useState<string[]>([]);
+  const [allMine, setAllMine] = useState(false);
+  /** short "saved" note at the bottom of the screen; `undo` puts back a colour just removed */
+  const [toast, setToast] = useState<{ text: string; undo?: string; id: number } | null>(null);
+  const toastTimer = useRef(0);
 
   const owned = DMC_LIBRARY.filter((d) => codes.has(d.code)).length;
+  const mine = useMemo(() => {
+    const fresh = recent.filter((c) => codes.has(c));
+    return [...fresh, ...DMC_SORTED.map((d) => d.code).filter((c) => codes.has(c) && !fresh.includes(c))];
+  }, [codes, recent]);
+
+  const say = (text: string, undo?: string) => {
+    clearTimeout(toastTimer.current);
+    setToast({ text, undo, id: Date.now() });
+    toastTimer.current = window.setTimeout(() => setToast(null), undo ? 5000 : 2500);
+  };
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  const addOne = (code: string) => {
+    stash.add([code]);
+    setRecent((r) => [code, ...r.filter((c) => c !== code)]);
+    say(t(`บันทึก DMC ${code} ลงด้ายของฉันแล้ว`, `DMC ${code} saved to My threads`));
+  };
+  const removeOne = (code: string) => {
+    stash.remove(code);
+    say(t(`เอา DMC ${code} ออกแล้ว`, `DMC ${code} removed`), code);
+  };
+  const toggle = (code: string) => (codes.has(code) ? removeOne(code) : addOne(code));
+  const undo = (code: string) => {
+    stash.add([code]);
+    setToast(null);
+  };
 
   const ql = q.trim().toLowerCase();
   const shown = useMemo(() => {
@@ -93,7 +129,11 @@ export function MyThreads() {
     const { known, unknown } = parseCodes(quick);
     if (!known.length && !unknown.length) return;
     const fresh = known.filter((c) => !codes.has(c));
-    if (fresh.length) stash.add(fresh);
+    if (fresh.length) {
+      stash.add(fresh);
+      setRecent((r) => [...fresh, ...r.filter((c) => !fresh.includes(c))]);
+      say(t(`บันทึกแล้ว ${fresh.length} สี`, `Saved ${plural(fresh.length, 'thread', 'threads')}`));
+    }
     const already = known.length - fresh.length;
     const parts: string[] = [];
     if (fresh.length) parts.push(t(`เพิ่มแล้ว ${fresh.length} สี`, `Added ${plural(fresh.length, 'thread', 'threads')}`));
@@ -112,6 +152,7 @@ export function MyThreads() {
       tone: 'danger',
     }))) return;
     stash.replace([]);
+    setRecent([]);
     setMineOnly(false);
     setMsg(null);
   };
@@ -137,8 +178,37 @@ export function MyThreads() {
                 <li>{t(<>ตอนแปลงรูปเป็นลาย เลือก <b>“ด้ายที่ฉันมี”</b> เพื่อใช้เฉพาะสีที่มีอยู่ ไม่ต้องซื้อด้ายใหม่</>, <>When turning a photo into a pattern, choose <b>“My threads”</b> to use only colors you have, so there’s no new thread to buy</>)}</li>
                 <li>{t('ในหน้าออกแบบและหน้าพิมพ์แผนผัง จะเห็นว่าสีไหนมีแล้ว สีไหนต้องซื้อ', 'The editor and the printed chart show which threads you have and which ones to buy')}</li>
               </ul>
-              <p className="hint">{t('แตะสีด้านล่างเพื่อทำเครื่องหมายว่ามีแล้ว หรือพิมพ์รหัสหลายสีพร้อมกันในช่องด้านล่างนี้', 'Tap colors below to mark them as owned, or type several codes at once in the box below')}</p>
+              <p className="hint">{t('แตะสีด้านล่างเพื่อเพิ่มเป็นด้ายที่มี (บันทึกให้ทันที) หรือพิมพ์รหัสหลายสีพร้อมกันในช่องด้านล่างนี้', 'Tap colors below to add them to your threads (saved right away), or type several codes at once in the box below')}</p>
             </div>
+          </section>
+        )}
+
+        {owned > 0 && (
+          <section className="th-mine-box" aria-labelledby="th-mine-h">
+            <div className="th-mine-head">
+              <h3 id="th-mine-h">{t('ด้ายที่ฉันมี', 'Threads I have')} <span className="th-mine-n">{t(`${owned} สี`, plural(owned, 'color', 'colors'))}</span></h3>
+              <span className="th-autosave"><Icon name="check" size={14} /> {t('บันทึกให้อัตโนมัติ', 'Saved automatically')}</span>
+            </div>
+            <ul className="th-mine-list">
+              {(allMine ? mine : mine.slice(0, MINE_PREVIEW)).map((c) => {
+                const d = DMC_BY_CODE.get(c)!;
+                return (
+                  <li key={c} className={'th-own-chip' + (recent[0] === c ? ' new' : '')} title={`DMC ${c} ${d.name}`}>
+                    <i style={{ background: d.hex }} />
+                    <span className="th-own-code">{c}</span>
+                    <span className="th-own-name">{d.name}</span>
+                    <button type="button" onClick={() => removeOne(c)} aria-label={t(`เอา DMC ${c} ออก`, `Remove DMC ${c}`)} title={t('เอาออก', 'Remove')}>
+                      <Icon name="close" size={14} />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {mine.length > MINE_PREVIEW && (
+              <button type="button" className="link-btn th-mine-more" onClick={() => setAllMine(!allMine)}>
+                {allMine ? t('ย่อ', 'Show less') : t(`ดูทั้งหมด ${mine.length} สี`, `Show all ${mine.length}`)}
+              </button>
+            )}
           </section>
         )}
 
@@ -184,7 +254,7 @@ export function MyThreads() {
             const own = codes.has(d.code);
             return (
               <button key={d.code} type="button" className={'th-sw' + (own ? ' own' : '')} aria-pressed={own}
-                title={`DMC ${d.code} ${d.name}`} onClick={() => stash.toggle(d.code)}>
+                title={`DMC ${d.code} ${d.name}`} onClick={() => toggle(d.code)}>
                 <span className="th-color" style={{ background: d.hex, color: contrastText(d.hex) }}>
                   {own && <span className="th-tick"><Icon name="check" size={16} /></span>}
                 </span>
@@ -212,6 +282,13 @@ export function MyThreads() {
           )}
         </footer>
       </main>
+
+      {toast && (
+        <div key={toast.id} className="th-toast" role="status" aria-live="polite">
+          <Icon name="check" size={16} /><span>{toast.text}</span>
+          {toast.undo && <button type="button" onClick={() => undo(toast.undo!)}>{t('เลิกทำ', 'Undo')}</button>}
+        </div>
+      )}
     </div>
   );
 }
