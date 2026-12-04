@@ -263,7 +263,7 @@ export function ImageImportDialog({ pattern, initialFile, photo, onApply, onClos
                 )}
                 <label className="check">
                   <input type="checkbox" checked={opts.cleanup} onChange={(e) => set({ cleanup: e.target.checked })} />
-                  <FieldHead label={t('ลดจุดเดี่ยวๆ ให้ปักง่ายขึ้น', 'Remove stray single stitches')}><DefaultTag value={opts.cleanup} def={DEFAULT_IMPORT.cleanup} onReset={reset('cleanup')} /></FieldHead>
+                  <FieldHead label={t('ลดจุดเศษ ให้ปักง่ายขึ้น', 'Tidy up stray stitches')}><DefaultTag value={opts.cleanup} def={DEFAULT_IMPORT.cleanup} onReset={reset('cleanup')} /></FieldHead>
                 </label>
               </details>
 

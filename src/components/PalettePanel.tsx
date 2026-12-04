@@ -43,10 +43,10 @@ const threadKey = (c: ThreadColor) => (c.code.trim()
   : `#${c.hex.toLowerCase()}`);
 const threadLabel = (c: ThreadColor) => [c.brand, c.code].filter(Boolean).join(' ') || c.name;
 
-/** How close a DMC thread is to a colour, in words (ΔE76 in Lab). */
+/** How close a DMC thread is to a colour, in words (CIEDE2000: about 1 is the smallest difference people notice). */
 function closeness(dE: number): { word: string; tone: 'same' | 'near' | 'far' } {
-  if (dE <= 3) return { word: t('แทบเหมือนกัน', 'almost the same'), tone: 'same' };
-  if (dE <= 8) return { word: t('ใกล้เคียง', 'close'), tone: 'near' };
+  if (dE <= 2.5) return { word: t('แทบเหมือนกัน', 'almost the same'), tone: 'same' };
+  if (dE <= 6) return { word: t('ใกล้เคียง', 'close'), tone: 'near' };
   return { word: t('ต่างกันพอสมควร', 'noticeably different'), tone: 'far' };
 }
 

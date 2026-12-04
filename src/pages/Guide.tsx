@@ -335,10 +335,10 @@ function useSections(): Section[] {
           <p>กดปุ่ม <b>“รูปภาพ → ลาย”</b> ด้านบนหน้าออกแบบ หรือลากรูปมาวางบนลาย หรือกด <Kbd>Ctrl/⌘ + V</Kbd> เพื่อวางรูปที่คัดลอกไว้</p>
           <ul>
             <li><b>จำนวนสีสูงสุด</b> 2–24 สี ยิ่งน้อยยิ่งปักง่าย แต่รายละเอียดเล็กๆ อาจหายไป</li>
-            <li><b>เลือกสีด้ายจาก</b> ด้าย DMC (แนะนำ) · สีตามรูป · หรือเฉพาะสีในจานสีปัจจุบัน</li>
+            <li><b>เลือกสีด้ายจาก</b> ด้าย DMC (แนะนำ) · สีตามรูป · หรือเฉพาะสีในจานสีปัจจุบัน ระบบเลือกด้ายที่ตาคนมองว่าใกล้ที่สุด และให้แต่ละช่องใช้สีที่มีมากที่สุดในช่องนั้น ขอบจึงคม ไม่มีสีแปลกๆ เกาะรอบเส้น ช่องที่ส่วนใหญ่เป็นพื้นหลังจะเว้นว่างไว้</li>
             <li><b>ขนาดและตำแหน่ง</b> ปรับขนาดรูปและเลื่อนให้พอดีกับชิ้นงาน</li>
             <li><b>ตัดขอบว่าง</b> และ <b>ไม่ปักพื้นหลัง</b> ช่วยให้ลายเต็มพื้นที่และไม่ต้องปักพื้น</li>
-            <li><b>ลดจุดเดี่ยวๆ</b> แทนที่ฝีเข็มที่อยู่โดดเดี่ยวด้วยสีรอบข้าง ทำให้ปักง่ายขึ้น</li>
+            <li><b>ลดจุดเศษ</b> จุดสีที่มีแค่ 1–2 ฝีเข็มและสีใกล้กับรอบข้างจะกลืนเป็นสีรอบข้าง ปักง่ายขึ้นและตัดด้ายน้อยลง ส่วนจุดที่สีต่างชัด เช่น ตาหรือไฮไลต์ จะเก็บไว้</li>
           </ul>
           <Tip>รูปการ์ตูน โลโก้ หรือรูปที่พื้นหลังเรียบ/โปร่งใส จะได้ผลดีที่สุด ถ้าไม่ชอบผลลัพธ์ กดเลิกทำได้ทันที</Tip>
           <p><b>อยากได้ลายใหญ่หรือเล็กลงทีหลัง?</b> รูปที่ใช้สร้างลายจะเก็บไว้ในเบราว์เซอร์บนเครื่องนี้ กด <b>“ขนาดและแบบ”</b> เลือกขนาดใหม่ แล้วเลือก <b>“แปลงจากรูปต้นฉบับใหม่”</b> ถ้าแก้ลายไปแล้ว ระบบจะบอกว่ามีกี่ช่องที่จะหายไป และกดเลิกทำได้ ส่วนการกด “รูปภาพ → ลาย” อีกครั้งจะเปิดรูปเดิมพร้อมตั้งค่าเดิมให้ปรับต่อ</p>
@@ -347,10 +347,10 @@ function useSections(): Section[] {
           <p>Press the <b>“Image → pattern”</b> button at the top of the editor, drag an image onto the pattern, or press <Kbd>Ctrl/⌘ + V</Kbd> to paste a copied image.</p>
           <ul>
             <li><b>Max colors</b> 2–24. Fewer colors are easier to stitch, but small details may be lost.</li>
-            <li><b>Thread colors from</b> DMC threads (recommended) · the image’s own colors · or only the colors in your current palette.</li>
+            <li><b>Thread colors from</b> DMC threads (recommended) · the image’s own colors · or only the colors in your current palette. It picks the threads that look closest to the eye, and gives each cell the color most of that cell is, so edges stay crisp with no odd colors around lines. Cells that are mostly background are left empty.</li>
             <li><b>Size and position</b> Resize the image and move it to fit the piece.</li>
             <li><b>Trim empty edges</b> and <b>Skip the background</b> make the pattern fill the space so you don’t have to stitch the background.</li>
-            <li><b>Remove stray single stitches</b> Replaces isolated single stitches with the surrounding color, making it easier to stitch.</li>
+            <li><b>Tidy up stray stitches</b> Bits of color only 1–2 stitches big that are close to the color around them take that color, so there’s less to start and finish. Bits that clearly differ, like an eye or a highlight, stay.</li>
           </ul>
           <Tip>Cartoons, logos and images with a plain or transparent background work best. Don’t like the result? Just press Undo.</Tip>
           <p><b>Want it bigger or smaller later?</b> The photo is kept in this browser on this device. Open <b>“Size and model”</b>, pick the new size and choose <b>“Make it again from the photo”</b>. If you’ve edited the pattern, it tells you how many cells will be lost, and you can undo. Pressing “Image → pattern” again opens the same photo with the same settings.</p>

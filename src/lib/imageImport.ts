@@ -85,7 +85,7 @@ export function rgbToLab(r: number, g: number, b: number): Lab {
   return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
 }
 
-function hexToLab(hex: string): Lab {
+export function hexToLab(hex: string): Lab {
   const n = parseInt(hex.slice(1), 16);
   return rgbToLab((n >> 16) & 255, (n >> 8) & 255, n & 255);
 }
@@ -95,7 +95,7 @@ const toHex = (r: number, g: number, b: number) =>
 
 /** Nearest DMC colour as a hex stand-in when no pixel colours were sampled. */
 function labToHexApprox(l: Lab): string {
-  return DMC_LIBRARY[nearest(l, DMC_LAB)].hex;
+  return DMC_LIBRARY[nearestSeen(l, DMC_LAB)].hex;
 }
 
 const dist2 = (a: Lab, b: Lab) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
@@ -111,12 +111,68 @@ function isMixOf(p: Lab, a: Rgb, b: Rgb, maxDist2: number): boolean {
   return false;
 }
 
+export type { Lab };
+
 const DMC_LAB = DMC_LIBRARY.map((d) => hexToLab(d.hex));
 
-/** The `n` DMC threads closest to a colour, with their colour difference (ΔE76). */
+const RAD = Math.PI / 180;
+const P25 = 25 ** 7;
+
+/**
+ * CIEDE2000 colour difference: how different two colours look to people. Plain Lab distance (ΔE76) overstates
+ * differences between strong colours and understates them in blues, purples and greys, so it can pick a thread
+ * that is not the one that looks closest. About 1 is the smallest difference most people notice side by side.
+ */
+export function deltaE2000(l1: Lab, l2: Lab): number {
+  const [L1, a1, b1] = l1, [L2, a2, b2] = l2;
+  const Cm = (Math.hypot(a1, b1) + Math.hypot(a2, b2)) / 2;
+  const Cm7 = Cm ** 7;
+  const G = 0.5 * (1 - Math.sqrt(Cm7 / (Cm7 + P25)));
+  const a1p = (1 + G) * a1, a2p = (1 + G) * a2;
+  const C1p = Math.hypot(a1p, b1), C2p = Math.hypot(a2p, b2);
+  const hue = (b: number, a: number) => (a === 0 && b === 0 ? 0 : ((Math.atan2(b, a) / RAD) + 360) % 360);
+  const h1p = hue(b1, a1p), h2p = hue(b2, a2p);
+  const dLp = L2 - L1, dCp = C2p - C1p;
+  let dhp = 0;
+  if (C1p * C2p !== 0) {
+    dhp = h2p - h1p;
+    if (dhp > 180) dhp -= 360;
+    else if (dhp < -180) dhp += 360;
+  }
+  const dHp = 2 * Math.sqrt(C1p * C2p) * Math.sin((dhp / 2) * RAD);
+  const Lpm = (L1 + L2) / 2, Cpm = (C1p + C2p) / 2;
+  let hpm = h1p + h2p;
+  if (C1p * C2p !== 0) {
+    hpm = (h1p + h2p) / 2;
+    if (Math.abs(h1p - h2p) > 180) hpm += h1p + h2p < 360 ? 180 : -180;
+  }
+  const T = 1 - 0.17 * Math.cos((hpm - 30) * RAD) + 0.24 * Math.cos(2 * hpm * RAD)
+    + 0.32 * Math.cos((3 * hpm + 6) * RAD) - 0.2 * Math.cos((4 * hpm - 63) * RAD);
+  const dTheta = 30 * Math.exp(-(((hpm - 275) / 25) ** 2));
+  const Cpm7 = Cpm ** 7;
+  const Rc = 2 * Math.sqrt(Cpm7 / (Cpm7 + P25));
+  const l50 = (Lpm - 50) ** 2;
+  const Sl = 1 + (0.015 * l50) / Math.sqrt(20 + l50);
+  const Sc = 1 + 0.045 * Cpm, Sh = 1 + 0.015 * Cpm * T;
+  const Rt = -Math.sin(2 * dTheta * RAD) * Rc;
+  const x = dLp / Sl, y = dCp / Sc, z = dHp / Sh;
+  return Math.sqrt(Math.max(0, x * x + y * y + z * z + Rt * y * z));
+}
+
+/** Index of the colour in `set` that looks closest (CIEDE2000). */
+function nearestSeen(lab: Lab, set: Lab[]): number {
+  let best = 0, bd = Infinity;
+  for (let i = 0; i < set.length; i++) {
+    const d = deltaE2000(lab, set[i]);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+
+/** The `n` DMC threads that look closest to a colour, with their colour difference (CIEDE2000). */
 export function nearestDmc(hex: string, n = 6): { code: string; name: string; hex: string; dE: number }[] {
   const lab = hexToLab(hex);
-  return DMC_LIBRARY.map((d, i) => ({ ...d, dE: Math.sqrt(dist2(lab, DMC_LAB[i])) }))
+  return DMC_LIBRARY.map((d, i) => ({ ...d, dE: deltaE2000(lab, DMC_LAB[i]) }))
     .sort((a, b) => a.dE - b.dE)
     .slice(0, n);
 }
@@ -238,19 +294,63 @@ function kmeans(pts: Lab[], k: number): { centers: Lab[]; assign: Int32Array } {
   return { centers, assign };
 }
 
-/** Convert an image to stitches inside the pattern's stitchable holes. */
-export function convertImage(src: SourceImage, p: Pattern, o: ImportOpts): ImportResult {
-  const { cols, rows, mask } = p;
-  let x0 = cols, y0 = rows, x1 = -1, y1 = -1;
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      if (mask[y * cols + x] !== '2') continue;
+/** a cell stays empty when more than this share of its pixels is background */
+const BG_SHARE = 0.6;
+
+/** a speck this close (CIEDE2000) to the colour around it is noise; further apart it is a detail (an eye, a dot) */
+const SPECK_BLEND = 15;
+
+/**
+ * Specks are pieces of one colour of 1–2 stitches. Each one is a separate bit of thread to start and finish,
+ * and in a photo most are noise between two similar shades. A speck takes the colour it borders most, but only
+ * when the two look alike: a dark eye or a white highlight stays.
+ */
+function removeSpecks(val: Int32Array, cols: number, rows: number, lab: Lab[]) {
+  const piece = new Int32Array(cols * rows).fill(-1);
+  const next = val.slice();
+  let id = 0;
+  for (let i = 0; i < val.length; i++) {
+    const v = val[i];
+    if (v < 0 || piece[i] >= 0) continue;
+    const cells = [i];
+    piece[i] = id;
+    const around = new Map<number, number>();
+    for (let k = 0; k < cells.length; k++) {
+      const c = cells[k], x = c % cols;
+      for (const nb of [x > 0 ? c - 1 : -1, x < cols - 1 ? c + 1 : -1, c >= cols ? c - cols : -1, c + cols < cols * rows ? c + cols : -1]) {
+        if (nb < 0 || val[nb] < 0) continue;
+        if (val[nb] === v) {
+          if (piece[nb] < 0) { piece[nb] = id; cells.push(nb); }
+        } else around.set(val[nb], (around.get(val[nb]) ?? 0) + 1);
+      }
+    }
+    id++;
+    if (cells.length > 2) continue;
+    let top = -1, topN = 0;
+    for (const [cv, n] of around) if (n > topN) { top = cv; topN = n; }
+    if (top >= 0 && deltaE2000(lab[v], lab[top]) <= SPECK_BLEND) for (const c of cells) next[c] = top;
+  }
+  val.set(next);
+}
+
+/** Bounding box of the pattern's stitchable holes, or null when there are none. */
+export function stitchBox(p: Pattern): { x0: number; y0: number; x1: number; y1: number } | null {
+  let x0 = p.cols, y0 = p.rows, x1 = -1, y1 = -1;
+  for (let y = 0; y < p.rows; y++) {
+    for (let x = 0; x < p.cols; x++) {
+      if (p.mask[y * p.cols + x] !== '2') continue;
       x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
     }
   }
-  if (x1 < 0) return { cells: p.cells.slice(), palette: p.palette, colorsUsed: 0, stitched: 0 };
+  return x1 < 0 ? null : { x0, y0, x1, y1 };
+}
 
-  // place the image (contain-fit) inside the stitchable area
+/**
+ * Draw the image (contain-fit, then scaled and shifted by the options) over the pattern's grid at S pixels
+ * per cell. Pixel (x * S + sx, y * S + sy) belongs to cell (x, y); rows are cols * S pixels wide.
+ */
+export function drawToGrid(src: SourceImage, p: Pattern, o: ImportOpts, x0: number, y0: number, x1: number, y1: number): { data: Uint8ClampedArray; S: number } {
+  const { cols, rows } = p;
   const aw = x1 - x0 + 1, ah = y1 - y0 + 1;
   const cr = o.autoCrop ? src.crop : { x: 0, y: 0, w: src.width, h: src.height };
   const aspect = cr.w / cr.h;
@@ -265,7 +365,23 @@ export function convertImage(src: SourceImage, p: Pattern, o: ImportOpts): Impor
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(src.bitmap, cr.x, cr.y, cr.w, cr.h, dx * S, dy * S, dw * S, dh * S);
-  const data = ctx.getImageData(0, 0, c.width, c.height).data;
+  return { data: ctx.getImageData(0, 0, c.width, c.height).data, S };
+}
+
+/** Convert an image to stitches inside the pattern's stitchable holes. */
+export function convertImage(src: SourceImage, p: Pattern, o: ImportOpts): ImportResult {
+  const { cols, rows, mask } = p;
+  let x0 = cols, y0 = rows, x1 = -1, y1 = -1;
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      if (mask[y * cols + x] !== '2') continue;
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    }
+  }
+  if (x1 < 0) return { cells: p.cells.slice(), palette: p.palette, colorsUsed: 0, stitched: 0 };
+  const { data, S } = drawToGrid(src, p, o, x0, y0, x1, y1);
+  const c = { width: cols * S };
+  const isBg = (lab: Lab) => !!(o.skipBackground && src.bg && dist2(lab, src.bg) < o.bgTolerance ** 2);
 
   // average each cell (alpha-weighted)
   const idx: number[] = [], labs: Lab[] = [];
@@ -289,7 +405,7 @@ export function convertImage(src: SourceImage, p: Pattern, o: ImportOpts): Impor
       if (a < S * S * 0.5) continue;
       const rgb: Rgb = [r / a, g / a, b / a];
       const lab = rgbToLab(...rgb);
-      if (o.skipBackground && src.bg && dist2(lab, src.bg) < o.bgTolerance ** 2) continue;
+      if (isBg(lab)) continue;
       idx.push(i); labs.push(lab);
       for (let sy = 0; sy < S; sy++) {
         let off = ((y * S + sy) * c.width + x * S) * 4;
@@ -297,12 +413,55 @@ export function convertImage(src: SourceImage, p: Pattern, o: ImportOpts): Impor
           if (data[off + 3] < 128 || pixN++ % pixStride) continue;
           const pr: Rgb = [data[off], data[off + 1], data[off + 2]];
           const pl = rgbToLab(...pr);
-          if (o.skipBackground && src.bg && dist2(pl, src.bg) < o.bgTolerance ** 2) continue;
+          if (isBg(pl)) continue;
           pixLab.push(pl); pixRgb.push(pr);
         }
       }
     }
   }
+
+  /**
+   * Each included cell's colour: the one its own pixels most often look like. A cell's average is not used,
+   * because where a cell straddles an edge (black outline on white) the average is a blend that can look like
+   * a third colour (a pink rim). Ties go to the colour closer to the average. A cell that is mostly background
+   * stays empty (-1), so shapes don't grow a rim; the picture gets a small edge so thin lines don't break up.
+   */
+  const assignCells = (targets: Lab[]): Int32Array => {
+    const out = new Int32Array(idx.length);
+    if (!targets.length) return out;
+    // what each pixel colour looks closest to, bucketed to 6 bits a channel (-2: background)
+    const seen = new Int16Array(1 << 18).fill(-1);
+    const votes = new Int32Array(targets.length);
+    idx.forEach((ci, k) => {
+      votes.fill(0);
+      let bgVotes = 0, all = 0;
+      const x = ci % cols, y = (ci / cols) | 0;
+      for (let sy = 0; sy < S; sy++) {
+        let off = ((y * S + sy) * c.width + x * S) * 4;
+        for (let sx = 0; sx < S; sx++, off += 4) {
+          if (data[off + 3] < 128) continue;
+          const key = ((data[off] >> 2) << 12) | ((data[off + 1] >> 2) << 6) | (data[off + 2] >> 2);
+          let v = seen[key];
+          if (v === -1) {
+            const lab = rgbToLab(data[off] | 2, data[off + 1] | 2, data[off + 2] | 2);
+            v = seen[key] = isBg(lab) ? -2 : nearestSeen(lab, targets);
+          }
+          all++;
+          if (v >= 0) votes[v]++;
+          else bgVotes++;
+        }
+      }
+      if (all && bgVotes / all > BG_SHARE) { out[k] = -1; return; }
+      let best = -1, bv = 0;
+      for (let ti = 0; ti < targets.length; ti++) {
+        if (votes[ti] > bv || (votes[ti] === bv && bv > 0 && deltaE2000(labs[k], targets[ti]) < deltaE2000(labs[k], targets[best]))) {
+          best = ti; bv = votes[ti];
+        }
+      }
+      out[k] = best >= 0 ? best : nearestSeen(labs[k], targets);
+    });
+    return out;
+  };
 
   // quantise -> local colour list + assignment
   const stashSet = new Set(o.stash ?? []);
@@ -312,8 +471,7 @@ export function convertImage(src: SourceImage, p: Pattern, o: ImportOpts): Impor
   let fixedGlobal: number[] | null = null; // when mapping straight onto the current palette
   let assign: Int32Array;
   if (o.paletteMode === 'current' && p.palette.length) {
-    const pl = p.palette.map((t) => hexToLab(t.hex));
-    assign = Int32Array.from(labs, (l) => nearest(l, pl));
+    assign = assignCells(p.palette.map((t) => hexToLab(t.hex)));
     fixedGlobal = p.palette.map((_, i) => i);
   } else if (labs.length) {
     const pts = pixLab.length ? pixLab : labs;
@@ -359,53 +517,39 @@ export function convertImage(src: SourceImage, p: Pattern, o: ImportOpts): Impor
         const hex = s[3] ? toHex(s[0] / s[3], s[1] / s[3], s[2] / s[3]) : labToHexApprox(centers[ci]);
         return { hex, name: t('สีจากรูป ', 'Image color ') + hex };
       });
-      assign = Int32Array.from(labs, (l) => nearest(l, centers));
+      assign = assignCells(centers);
     } else if (o.paletteMode === 'stash' && stashIdx.length) {
       // snap each cluster centre to the closest owned thread; for the worst-matched centres,
       // optionally allow a few new threads (closest DMC overall) instead
       const own = stashIdx.map((d) => DMC_LAB[d]);
       const POOR = 12 ** 2; // CIE76 distance that clearly reads as a different colour
-      const picks = centers.map((ce, ci) => { const k = nearest(ce, own); return { d: stashIdx[k], err: dist2(ce, own[k]), ce, size: sizes[keep[ci]] }; });
+      const picks = centers.map((ce, ci) => { const k = nearestSeen(ce, own); return { d: stashIdx[k], err: dist2(ce, own[k]), ce, size: sizes[keep[ci]] }; });
       // spend the allowed new threads where they fix the most stitches: a badly matched main colour
       // (the whole face) matters more than a badly matched speck (a nose)
       let extra = o.stashExtra ?? 0;
       const poor = picks.filter((pk) => pk.err >= POOR).sort((a, b) => b.err * b.size - a.err * a.size);
       for (const pk of poor) {
-        if (extra > 0) { pk.d = nearest(pk.ce, DMC_LAB); pk.err = 0; extra--; } else poorMatches++;
+        if (extra > 0) { pk.d = nearestSeen(pk.ce, DMC_LAB); pk.err = 0; extra--; } else poorMatches++;
       }
       const chosen = [...new Set(picks.map((pk) => pk.d))];
-      const chosenLab = chosen.map((d) => DMC_LAB[d]);
       local = chosen.map((d) => ({ hex: DMC_LIBRARY[d].hex, name: DMC_LIBRARY[d].name, code: DMC_LIBRARY[d].code, brand: 'DMC' }));
-      assign = Int32Array.from(labs, (l) => nearest(l, chosenLab));
+      assign = assignCells(chosen.map((d) => DMC_LAB[d]));
     } else {
-      // snap cluster centres to real DMC threads, then re-assign every cell to the closest chosen thread
-      const chosen = [...new Set(centers.map((ce) => nearest(ce, DMC_LAB)))];
-      const chosenLab = chosen.map((d) => DMC_LAB[d]);
+      // snap cluster centres to the DMC threads that look closest, then give every cell one of the chosen threads
+      const chosen = [...new Set(centers.map((ce) => nearestSeen(ce, DMC_LAB)))];
       local = chosen.map((d) => ({ hex: DMC_LIBRARY[d].hex, name: DMC_LIBRARY[d].name, code: DMC_LIBRARY[d].code, brand: 'DMC' }));
-      assign = Int32Array.from(labs, (l) => nearest(l, chosenLab));
+      assign = assignCells(chosen.map((d) => DMC_LAB[d]));
     }
   } else {
     assign = new Int32Array(0);
   }
 
-  // lone-stitch cleanup on a grid of local values
+  // tidy up specks on a grid of local values
   const val = new Int32Array(cols * rows).fill(-1);
   idx.forEach((ci, k) => { val[ci] = assign[k]; });
   if (o.cleanup) {
-    const next = val.slice();
-    for (const ci of idx) {
-      const x = ci % cols, y = (ci / cols) | 0;
-      const nb: number[] = [];
-      if (x > 0) nb.push(val[ci - 1]);
-      if (x < cols - 1) nb.push(val[ci + 1]);
-      if (y > 0) nb.push(val[ci - cols]);
-      if (y < rows - 1) nb.push(val[ci + cols]);
-      if (nb.includes(val[ci])) continue;
-      const counts = new Map<number, number>();
-      for (const v of nb) if (v >= 0) counts.set(v, (counts.get(v) ?? 0) + 1);
-      for (const [v, n] of counts) if (n >= 3) next[ci] = v;
-    }
-    val.set(next);
+    const localLab: Lab[] = fixedGlobal ? p.palette.map((t) => hexToLab(t.hex)) : local.map((t) => hexToLab(t.hex));
+    removeSpecks(val, cols, rows, localLab);
   }
 
   // merge into the pattern palette
