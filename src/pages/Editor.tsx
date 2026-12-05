@@ -80,6 +80,12 @@ type Pop = { name: string; desc: string; key?: string; x: number; y: number };
 
 const VIEWS = [['stitch', t('ฝีเข็ม', 'Stitches')], ['color', t('สี', 'Color')], ['symbol', t('สัญลักษณ์', 'Symbol')]] as const;
 
+/** How the PNG export draws each stitch: a colour square, an X stitch, or a symbol chart */
+type PngStyle = 'color' | 'stitch' | 'symbol';
+const PNG_STYLES = [['color', t('สี', 'Color')], ['stitch', t('แบบ X', 'X stitches')], ['symbol', t('สัญลักษณ์', 'Symbols')]] as const;
+/** the PNG look that matches the editor's view, offered first */
+const pngStyleOf = (v: ViewMode): PngStyle => (v === 'stitch' || v === 'symbol' ? v : 'color');
+
 export function Editor({ id }: { id: string }) {
   const [pattern, setPattern] = useState<Pattern | null>(() => openPattern(id));
   /** only trying it (lib/drafts.ts): saved into My patterns on the first edit */
@@ -323,14 +329,14 @@ export function Editor({ id }: { id: string }) {
       desc: t('แสดงหรือซ่อนเส้นตาราง', 'Show or hide the grid lines'), onClick: () => setGrid(!grid) },
   ];
 
-  const doExport = async (kind: 'print' | 'png' | 'wallpaper' | 'json' | 'stl' | 'share' | 'transfer') => {
+  const doExport = async (kind: 'print' | 'png' | 'wallpaper' | 'json' | 'stl' | 'share' | 'transfer', pngStyle: PngStyle = pngStyleOf(view)) => {
     setMenu(false);
     keep(p, false); // printing or sharing a pattern you're only looking at doesn't save it
     const fname = safeFilename(p.name);
     if (kind === 'print') navigate(`#/print/${p.id}`);
     if (kind === 'transfer') setTransfer(true);
     if (kind === 'wallpaper') setWallpaper(true);
-    if (kind === 'png') downloadBlob(await exportPng(p, view === 'symbol' ? 'symbol' : 'color'), `${fname}.png`);
+    if (kind === 'png') downloadBlob(await exportPng(p, pngStyle), `${fname}${pngStyle === 'stitch' ? '-x' : pngStyle === 'symbol' ? '-symbols' : ''}.png`);
     if (kind === 'json') downloadBlob(new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' }), `${fname}.stitch.json`);
     if (kind === 'stl') {
       const thick = p.details.thicknessMm;
@@ -378,7 +384,18 @@ export function Editor({ id }: { id: string }) {
           {menu && (
             <div className="menu" onMouseLeave={() => setMenu(false)}>
               <button onClick={() => doExport('print')}><Icon name="print" /> <span><b>{t('พิมพ์ / บันทึกเป็น PDF', 'Print / save as PDF')}</b><small>{t('แผนผัง + รายการด้าย + รายละเอียด', 'Chart + thread list + details')}</small></span></button>
-              <button onClick={() => doExport('png')}><Icon name="image" /> <span><b>{t('รูปภาพ PNG', 'PNG image')}</b><small>{t('สำหรับส่งให้เพื่อนทาง LINE / โซเชียล', 'To send to friends on LINE / social media')}</small></span></button>
+              <div className="menu-row">
+                <Icon name="image" />
+                <span>
+                  <b>{t('รูปภาพ PNG', 'PNG image')}</b>
+                  <small>{t('สำหรับส่งให้เพื่อนทาง LINE / โซเชียล เลือกแบบภาพ:', 'To send to friends on LINE / social media. Pick a look:')}</small>
+                  <span className="png-styles" role="group" aria-label={t('แบบภาพ PNG', 'PNG look')}>
+                    {PNG_STYLES.map(([v, l]) => (
+                      <button key={v} className={pngStyleOf(view) === v ? 'on' : ''} onClick={() => doExport('png', v)}>{l}</button>
+                    ))}
+                  </span>
+                </span>
+              </div>
               <button onClick={() => doExport('wallpaper')}><Icon name="phone" /> <span><b>{t('ภาพหน้าจอมือถือ', 'Phone wallpaper')}</b><small>{t('ตั้งเป็นภาพพื้นหลังมือถือ เลือกแสดงเป็นแบบ X ได้', 'Set it as your phone background, with X stitches if you like')}</small></span></button>
               <button onClick={() => doExport('transfer')}><Icon name="sendOut" /> <span><b>{t('ส่งไปมือถือ / อีกเครื่อง', 'Send to phone / another device')}</b><small>{t('สแกน QR เพื่อปักต่อในมือถือ (รวมความคืบหน้า)', 'Scan the QR to continue stitching on your phone (progress included)')}</small></span></button>
               <button onClick={() => doExport('share')}><Icon name="link" /> <span><b>{t('คัดลอกลิงก์แชร์', 'Copy share link')}</b><small>{t('เพื่อนเปิดดูและบันทึกต่อได้', 'Friends can open it and save a copy')}</small></span></button>

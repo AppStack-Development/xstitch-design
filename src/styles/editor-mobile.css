@@ -85,6 +85,7 @@
   /* export menu: never wider than the screen */
   .editor-top .menu { width: min(320px, calc(100vw - 12px)); }
   .editor-top .menu button { min-height: 44px; }
+  .editor-top .menu .png-styles button { min-height: 0; height: 40px; }
 
   /* side panel tabs: bigger targets */
   .ed-main .tabs button { min-height: 44px; padding: 8px 4px; }

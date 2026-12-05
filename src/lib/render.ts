@@ -224,7 +224,8 @@ export function exportPng(p: Pattern, view: ViewMode): Promise<Blob> {
   ].filter(Boolean).join('  ·  ');
   ctx.fillText(meta, 40, 82);
   const ox = Math.round((W - chartW) / 2), oy = 110;
-  drawPattern(ctx, p, { cell, view, grid: true, ox, oy });
+  // X stitches read as finished work: no counting grid over them
+  drawPattern(ctx, p, { cell, view, grid: view !== 'stitch', ox, oy });
   let y = oy + chartH + 50;
   ctx.fillStyle = '#1f2a44';
   ctx.font = `700 18px ${FONT}`;
