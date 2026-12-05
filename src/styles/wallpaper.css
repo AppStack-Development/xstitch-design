@@ -1,0 +1,32 @@
+/* ================================================================
+   Phone wallpaper export (components/WallpaperDialog.tsx)
+   ================================================================ */
+.modal.wallpaper { width: min(720px, 100%); }
+.wp-body { display: flex; gap: 24px; padding: 18px; align-items: flex-start; overflow-y: auto; min-height: 0; }
+
+/* the preview: the image in a phone outline, with a stand-in clock where the lock screen puts it */
+.wp-phone { position: relative; flex-shrink: 0; height: min(520px, 62vh); height: min(520px, 62dvh); border-radius: 34px; border: 7px solid #1b1d22; overflow: hidden; background: #ddd; box-shadow: 0 10px 30px #1f2a4426; container-type: inline-size; }
+.wp-screen, .wp-screen canvas { display: block; width: 100%; height: 100%; }
+.wp-clock { position: absolute; top: 9%; left: 0; right: 0; text-align: center; font-size: 19cqw; font-weight: 600; line-height: 1; color: #1f2a44d9; letter-spacing: -0.02em; pointer-events: none; }
+.wp-phone.dark .wp-clock { color: #ffffffe6; }
+
+.wp-opts { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.wp-field { display: flex; flex-direction: column; gap: 6px; }
+.wp-label { font-size: 13px; font-weight: 600; color: var(--ink); }
+.wp-field .hint { margin: 0; font-size: 12.5px; }
+.wp-field .hint.warn { color: #8a5200; }
+.wp-opts > .hint { margin: 0; font-size: 12.5px; }
+.wp-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.wp-swatch { width: 36px; height: 36px; border-radius: 50%; border: 1px solid #00000026; cursor: pointer; padding: 0; }
+.wp-swatch.on { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--brand); }
+.wp-check { display: flex; align-items: center; gap: 8px; margin: 0; }
+
+@media (max-width: 640px) {
+  .wp-body { flex-direction: column; align-items: center; padding: 14px; gap: 16px; }
+  .wp-phone { height: min(420px, 50vh); height: min(420px, 50dvh); border-radius: 26px; border-width: 6px; }
+  .wp-opts { width: 100%; }
+  .wp-opts .seg.full button { min-height: 40px; }
+  .modal.wallpaper .modal-foot { flex-wrap: wrap; }
+  .modal.wallpaper .modal-foot .btn { flex: 1 1 auto; justify-content: center; min-height: 44px; }
+  .modal.wallpaper .modal-foot .spacer { display: none; }
+}

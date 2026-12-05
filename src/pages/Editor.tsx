@@ -13,6 +13,7 @@ import { PatternCanvas, type CanvasHandle } from '../components/PatternCanvas';
 import { PalettePanel } from '../components/PalettePanel';
 import { DetailsPanel } from '../components/DetailsPanel';
 import { TransferDialog } from '../components/TransferDialog';
+import { WallpaperDialog } from '../components/WallpaperDialog';
 import { TextDialog } from '../components/TextDialog';
 import { ResizeDialog } from '../components/ResizeDialog';
 import { savePattern } from '../lib/storage';
@@ -106,6 +107,7 @@ export function Editor({ id }: { id: string }) {
   /** image import dialog: closed (null), open empty, or open with a file */
   const [imgImport, setImgImport] = useState<{ file: File | null } | null>(null);
   const [transfer, setTransfer] = useState(false);
+  const [wallpaper, setWallpaper] = useState(false);
   const [publish, setPublish] = useState(false);
   const [order, setOrder] = useState(false);
   const [textDlg, setTextDlg] = useState(false);
@@ -321,12 +323,13 @@ export function Editor({ id }: { id: string }) {
       desc: t('แสดงหรือซ่อนเส้นตาราง', 'Show or hide the grid lines'), onClick: () => setGrid(!grid) },
   ];
 
-  const doExport = async (kind: 'print' | 'png' | 'json' | 'stl' | 'share' | 'transfer') => {
+  const doExport = async (kind: 'print' | 'png' | 'wallpaper' | 'json' | 'stl' | 'share' | 'transfer') => {
     setMenu(false);
     keep(p, false); // printing or sharing a pattern you're only looking at doesn't save it
     const fname = safeFilename(p.name);
     if (kind === 'print') navigate(`#/print/${p.id}`);
     if (kind === 'transfer') setTransfer(true);
+    if (kind === 'wallpaper') setWallpaper(true);
     if (kind === 'png') downloadBlob(await exportPng(p, view === 'symbol' ? 'symbol' : 'color'), `${fname}.png`);
     if (kind === 'json') downloadBlob(new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' }), `${fname}.stitch.json`);
     if (kind === 'stl') {
@@ -376,6 +379,7 @@ export function Editor({ id }: { id: string }) {
             <div className="menu" onMouseLeave={() => setMenu(false)}>
               <button onClick={() => doExport('print')}><Icon name="print" /> <span><b>{t('พิมพ์ / บันทึกเป็น PDF', 'Print / save as PDF')}</b><small>{t('แผนผัง + รายการด้าย + รายละเอียด', 'Chart + thread list + details')}</small></span></button>
               <button onClick={() => doExport('png')}><Icon name="image" /> <span><b>{t('รูปภาพ PNG', 'PNG image')}</b><small>{t('สำหรับส่งให้เพื่อนทาง LINE / โซเชียล', 'To send to friends on LINE / social media')}</small></span></button>
+              <button onClick={() => doExport('wallpaper')}><Icon name="phone" /> <span><b>{t('ภาพหน้าจอมือถือ', 'Phone wallpaper')}</b><small>{t('ตั้งเป็นภาพพื้นหลังมือถือ เลือกแสดงเป็นแบบ X ได้', 'Set it as your phone background, with X stitches if you like')}</small></span></button>
               <button onClick={() => doExport('transfer')}><Icon name="sendOut" /> <span><b>{t('ส่งไปมือถือ / อีกเครื่อง', 'Send to phone / another device')}</b><small>{t('สแกน QR เพื่อปักต่อในมือถือ (รวมความคืบหน้า)', 'Scan the QR to continue stitching on your phone (progress included)')}</small></span></button>
               <button onClick={() => doExport('share')}><Icon name="link" /> <span><b>{t('คัดลอกลิงก์แชร์', 'Copy share link')}</b><small>{t('เพื่อนเปิดดูและบันทึกต่อได้', 'Friends can open it and save a copy')}</small></span></button>
               {ordersEnabled && materialOf(p) && (
@@ -542,6 +546,7 @@ export function Editor({ id }: { id: string }) {
         </div>
       )}
       {transfer && <TransferDialog pattern={p} onClose={() => setTransfer(false)} />}
+      {wallpaper && <WallpaperDialog pattern={p} onClose={() => setWallpaper(false)} />}
       {order && <OrderRequestDialog pattern={p} onClose={() => setOrder(false)} />}
       {publish && (
         <PublishDialog pattern={p} onClose={() => setPublish(false)}

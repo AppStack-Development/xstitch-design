@@ -405,6 +405,7 @@ function useSections(): Section[] {
           <ul>
             <li><b>พิมพ์ / บันทึกเป็น PDF</b> หน้าปก (รายละเอียด + รายการด้ายพร้อมช่องติ๊ก) และแผนผังที่แบ่งหน้า A4 ให้ เลือกได้ว่าจะพิมพ์แบบสี+สัญลักษณ์ สัญลักษณ์อย่างเดียว (ขาวดำ) หรือสีอย่างเดียว และกำหนดจำนวนช่องต่อหน้าได้ เลือก “บันทึกเป็น PDF” ในหน้าต่างพิมพ์เพื่อได้ไฟล์ PDF</li>
             <li><b>รูปภาพ PNG</b> ลายพร้อมรายการด้าย สำหรับส่งทาง LINE หรือโซเชียล</li>
+            <li><b>ภาพหน้าจอมือถือ</b> ภาพขนาดเต็มจอมือถือ (iPhone หรือ Android) สำหรับตั้งเป็นภาพพื้นหลัง เลือกแสดงฝีเข็มเป็น<b>แบบ X</b> บนผ้า เหมือนงานที่ปักเสร็จ หรือเป็นสีเต็มช่องก็ได้ เลือกสีพื้นหลัง และเว้นที่ด้านบนให้นาฬิกาได้</li>
             <li><b>ส่งไปมือถือ / อีกเครื่อง</b> ดู <Go to="transfer">ส่งไปมือถือ</Go></li>
             <li><b>คัดลอกลิงก์แชร์</b> เพื่อนเปิดดูลายและกด “บันทึกเป็นลายของฉัน” เพื่อเก็บสำเนาไว้แก้ต่อได้ (ไม่รวมความคืบหน้าการปักของคุณ)</li>
             <li><b>ไฟล์ลาย (.json)</b> สำรองข้อมูล หรือนำเข้าในเครื่องอื่นด้วยปุ่ม “นำเข้าไฟล์ลาย” ที่หน้าแรก</li>
@@ -416,6 +417,7 @@ function useSections(): Section[] {
           <ul>
             <li><b>Print / Save as PDF</b> A cover page (details + thread list with checkboxes) and the chart split across A4 pages. Choose color + symbols, symbols only (black and white) or color only, and set how many cells fit on each page. Choose “Save as PDF” in the print window to get a PDF file.</li>
             <li><b>PNG image</b> The pattern with its thread list, for sending over LINE or social media.</li>
+            <li><b>Phone wallpaper</b> A full-screen image sized for an iPhone or Android phone, to set as your wallpaper. Show the stitches as <b>X stitches</b> on fabric, like the finished piece, or as colour squares. Pick a background colour and leave room for the clock at the top.</li>
             <li><b>Send to phone / another device</b> See <Go to="transfer">Send to your phone</Go>.</li>
             <li><b>Copy share link</b> Friends can view the pattern and press “Save as my pattern” to keep a copy they can edit (your stitching progress isn’t included).</li>
             <li><b>Pattern file (.json)</b> For backups, or to bring into another device with the “Import pattern” button on the home page.</li>

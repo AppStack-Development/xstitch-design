@@ -257,3 +257,76 @@ export function exportPng(p: Pattern, view: ViewMode): Promise<Blob> {
   ctx.fillText(tr(`สร้างด้วย ${APP_NAME}`, `Made with ${APP_NAME}`), 40, H - 16);
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('PNG failed'))), 'image/png'));
 }
+
+export interface WallpaperOpts {
+  width: number;
+  height: number;
+  /** 'stitch': X stitches on the fabric · 'color': a filled square per stitch, floating on the background */
+  style: 'color' | 'stitch';
+  background: string;
+  /** keep the top of the screen clear for the lock-screen clock */
+  clockSpace: boolean;
+}
+
+/**
+ * The stitched part of a pattern on a phone-screen-sized canvas, to use as a lock or home screen wallpaper.
+ * The design is centred in the area between the clock (when kept clear) and the icons at the bottom.
+ * Returns the cell size too: below 6 px a cell is too small to show its X.
+ */
+export function renderWallpaper(p: Pattern, o: WallpaperOpts): { canvas: HTMLCanvasElement; cell: number } {
+  let x0 = p.cols, y0 = p.rows, x1 = -1, y1 = -1;
+  for (let y = 0; y < p.rows; y++) {
+    for (let x = 0; x < p.cols; x++) {
+      const i = y * p.cols + x;
+      if (p.mask[i] !== '2' || p.cells[i] < 0) continue;
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    }
+  }
+  if (x1 < 0) { x0 = 0; y0 = 0; x1 = p.cols - 1; y1 = p.rows - 1; }
+  const base = p.details?.baseType ?? 'print3d';
+  const printed = base === 'print3d' || base === 'plastic-canvas';
+  // X stitches keep one cell of fabric around them; filled squares float on the background
+  const pad = o.style === 'stitch' ? 1 : 0;
+  x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+  const cols = x1 - x0 + 1, rows = y1 - y0 + 1;
+  let mask = '';
+  const cells: number[] = [];
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const inside = x >= 0 && y >= 0 && x < p.cols && y < p.rows;
+      const i = y * p.cols + x;
+      const c = inside ? p.cells[i] : -1;
+      const k = inside ? p.mask[i] : '0';
+      mask += o.style === 'color' ? (k === '2' && c >= 0 ? '2' : '0') : (inside ? k : printed ? '0' : '2');
+      cells.push(c);
+    }
+  }
+  const crop: Drawable = { cols, rows, mask, cells, palette: p.palette, details: p.details };
+
+  const W = o.width, H = o.height;
+  const top = H * (o.clockSpace ? 0.33 : 0.12), bottom = H * 0.86;
+  const bandW = W * 0.82, bandH = bottom - top;
+  let cell = Math.min(bandW / cols, bandH / rows);
+  if (cell >= 4) cell = Math.floor(cell); // whole pixels keep the squares crisp
+  const ox = Math.round((W - cols * cell) / 2);
+  const oy = Math.round(top + (bandH - rows * cell) / 2);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = o.background;
+  ctx.fillRect(0, 0, W, H);
+  if (o.style === 'stitch' && !printed) {
+    // a soft shadow under the piece of fabric (a printed piece has its own shape, drawn as it is)
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
+    ctx.shadowBlur = cell * 1.5;
+    ctx.shadowOffsetY = cell * 0.35;
+    ctx.fillStyle = '#fbfaf6';
+    ctx.fillRect(ox, oy, cols * cell, rows * cell);
+    ctx.restore();
+  }
+  drawPattern(ctx, crop, { cell, view: o.style === 'stitch' ? 'stitch' : 'color', grid: false, ox, oy });
+  return { canvas, cell };
+}
