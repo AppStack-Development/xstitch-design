@@ -4,7 +4,8 @@
 .tool-name { display: none; }
 
 @media (min-width: 901px) {
-  .editor-main { grid-template-columns: 68px 1fr 340px; }
+  /* the editor only: Stitch mode shares .editor-main but has no tool rail (its own .stitch-main columns) */
+  .editor-main.ed-main { grid-template-columns: 68px 1fr 340px; }
   .toolbar { gap: 2px; padding: 8px 0; }
   .toolbar .tool {
     width: 60px; height: auto; min-height: 46px; padding: 5px 2px 4px;
@@ -29,7 +30,7 @@
 }
 /* very short windows: icons only (the popover still names them) */
 @media (min-width: 901px) and (max-height: 640px) {
-  .editor-main { grid-template-columns: 56px 1fr 340px; }
+  .editor-main.ed-main { grid-template-columns: 56px 1fr 340px; }
   .toolbar .tool { width: 36px; min-height: 0; height: 34px; padding: 0; }
   .tool-name { display: none; }
 }

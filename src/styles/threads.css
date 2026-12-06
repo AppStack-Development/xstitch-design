@@ -106,7 +106,8 @@
   .th-quick-row input, .th-search input { min-height: 42px; font-size: 16px; } /* 16px: no zoom-on-focus in iOS */
   .th-quick-row .btn, .chip.th-mine { min-height: 42px; }
   /* one swipeable row of colour families instead of three wrapped rows */
-  .th-hues { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 2px 16px; scrollbar-width: none; }
+  /* bleeds to the screen edge by exactly the page margin, so the page itself never scrolls sideways */
+  .th-hues { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(-1 * var(--page-x)); padding: 2px var(--page-x); scrollbar-width: none; }
   .th-hues::-webkit-scrollbar { display: none; }
   .th-hues .chip { min-height: 40px; }
   .th-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
