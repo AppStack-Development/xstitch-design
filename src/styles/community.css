@@ -188,6 +188,9 @@
 .order-slip { display: block; max-width: min(260px, 100%); max-height: 360px; border-radius: 8px; border: 1px solid var(--line); }
 .order-detail { display: flex; gap: 14px; align-items: flex-start; }
 .order-detail > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+/* "kind · size · S/M/L": each part moves to the next line whole, and wraps inside only when it is longer than
+   a whole line ("Extra large (over 30 cm, quoted)" on a phone) */
+.order-detail .nowrap { display: inline-block; max-width: 100%; white-space: normal; }
 .order-detail .review-thumb { width: 104px; height: 104px; }
 .order-detail .review-thumb canvas { max-width: 96px; max-height: 96px; }
 .order-form textarea, .order-reply textarea { min-height: 0; }
