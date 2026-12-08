@@ -28,6 +28,8 @@
   .hero { flex-direction: column-reverse; align-items: flex-start; gap: 14px; }
   .hero-art { width: 92px; height: 92px; margin: 0; }
   .hero-stitch.motif-songkran { transform: scaleX(-1); } /* the water gun aims away from the screen's edge */
+  /* each choice still starts its own line, but a long one (English "Design your own: …") wraps on small phones */
+  .hero .hero-choice > span { white-space: normal; }
 }
 
 /* ---------- running-stitch line under the home page's section headings ---------- */

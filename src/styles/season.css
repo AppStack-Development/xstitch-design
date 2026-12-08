@@ -29,6 +29,8 @@
   .season-text h3 { font-size: 19px; }
 }
 @media (max-width: 420px) {
-  .season-thumb { width: 76px; height: 76px; }
-  .season-thumb canvas { max-width: 64px; max-height: 64px; }
+  /* the row keeps clear of the × in the corner; on 320 px phones the three pictures shrink a little to fit */
+  .season-art { margin-right: 34px; }
+  .season-thumb { flex: 0 1 76px; min-width: 0; width: auto; height: auto; aspect-ratio: 1; }
+  .season-thumb canvas { max-width: min(64px, 100%); max-height: 64px; }
 }

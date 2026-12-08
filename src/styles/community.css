@@ -234,11 +234,12 @@
 .order-price-table thead th { font-weight: 600; color: var(--ink-2); }
 .order-price-table small { font-weight: 400; color: var(--ink-3); }
 .order-price-table input { width: 100%; min-width: 56px; height: var(--ctl-sm); border: 1px solid var(--line-2); border-radius: 8px; padding: 0 8px; font: inherit; }
-.order-pay-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+/* one equal column per field (all uses have two today), so there is never an empty column */
+.order-pay-fields { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
 @media (max-width: 600px) {
   .order-team { grid-template-columns: 1fr; }
   .order-ship { grid-template-columns: 1fr; }
-  .order-pay-fields { grid-template-columns: 1fr; }
+  .order-pay-fields { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
 }
 /* order dialog: accept the order terms */
 .order-dialog label.order-agree { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; font-size: 14px; color: var(--ink); }
