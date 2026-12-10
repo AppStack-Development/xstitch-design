@@ -578,6 +578,15 @@ export function Guide({ section }: { section?: string }) {
     const el = section ? document.getElementById(`g-${section}`) : null;
     if (el) el.scrollIntoView({ block: 'start' });
     else window.scrollTo(0, 0);
+    // and bring that section's contents item into view inside the contents list itself (a sideways strip on
+    // phones and tablets, a column that scrolls on short desktop windows), without moving the page
+    const on = document.querySelector<HTMLElement>('.guide-toc button.on');
+    const toc = on?.parentElement;
+    if (on && toc) {
+      const a = on.getBoundingClientRect(), b = toc.getBoundingClientRect();
+      toc.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+      toc.scrollTop += a.top - b.top - (b.height - a.height) / 2;
+    }
   }, [section]);
 
   return (

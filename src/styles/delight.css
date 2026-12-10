@@ -28,8 +28,6 @@
   .hero { flex-direction: column-reverse; align-items: flex-start; gap: 14px; }
   .hero-art { width: 92px; height: 92px; margin: 0; }
   .hero-stitch.motif-songkran { transform: scaleX(-1); } /* the water gun aims away from the screen's edge */
-  /* each choice still starts its own line, but a long one (English "Design your own: …") wraps on small phones */
-  .hero .hero-choice > span { white-space: normal; }
 }
 
 /* ---------- running-stitch line under the home page's section headings ---------- */
@@ -139,6 +137,12 @@
 .hero .hero-choice > span { white-space: nowrap; }
 .hero .hero-choice > span:first-child::after { content: ' ·'; }
 .hero .hero-choice b { color: var(--ink); font-weight: 600; }
+/* each choice still starts its own line, but a long one (English "Design your own: …") wraps on small phones.
+   It must come after the nowrap rule above: the hero is align-items: flex-start there, so one unbreakable line
+   widened the whole text block past the screen and the hero (overflow clipped) cut off the end of every line. */
+@media (max-width: 600px) {
+  .hero .hero-choice > span { white-space: normal; }
+}
 .features { padding: 36px var(--page-x) 0; }
 .features h2 { font-size: 22px; position: relative; padding-bottom: 10px; margin-bottom: 16px; }
 .features h2::after { content: ""; position: absolute; left: 0; bottom: 0; width: 64px; height: 2px; border-radius: 1px;
