@@ -177,6 +177,8 @@ textarea { resize: vertical; }
 .menu {
   position: absolute; right: 0; top: calc(100% + 6px); width: 320px; background: var(--paper); border: 1px solid var(--line);
   border-radius: 14px; box-shadow: 0 12px 40px #1f2a4426; padding: 6px; z-index: 20;
+  /* taller than a phone, a landscape phone or a short laptop window: it scrolls inside (the editor itself never scrolls) */
+  max-height: calc(100vh - 72px); max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain;
 }
 .menu button { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; border: 0; background: transparent; padding: 10px; border-radius: 10px; cursor: pointer; }
 .menu button:hover { background: #f4efe6; }
