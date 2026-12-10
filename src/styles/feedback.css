@@ -22,6 +22,8 @@
 /* text-style button for "send feedback" links */
 .link-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 6px 2px; color: var(--brand); font: inherit; font-weight: 600; cursor: pointer; min-height: var(--ctl-sm, 34px); }
 .link-btn:hover { text-decoration: underline; }
+/* inside a sentence: an inline-flex box takes its baseline from the icon, so its text rode a few px above the line */
+p .link-btn:has(> svg:first-child) { vertical-align: middle; }
 /* home page footer */
 .site-foot { max-width: var(--page-max); margin: 48px auto 0; padding: 18px var(--page-x) 28px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; color: var(--ink-3); font-size: 13.5px; }
 .site-foot a { color: var(--ink-2); }
