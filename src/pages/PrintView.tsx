@@ -38,7 +38,8 @@ export function PrintView({ pattern: p, backHref = '#/', onBack }: Props) {
   // A4 is 210 mm (~794 px) wide: scale the on-screen sheets down on narrow screens
   useEffect(() => {
     // clientWidth is the layout viewport; on phones innerWidth grows with wide content
-    const fit = () => document.documentElement.style.setProperty('--sheet-zoom', String(Math.min(1, (document.documentElement.clientWidth - 16) / 794)));
+    // 12px each side, the toolbar's own margin, so the paper lines up with the buttons above it
+    const fit = () => document.documentElement.style.setProperty('--sheet-zoom', String(Math.min(1, (document.documentElement.clientWidth - 24) / 794)));
     fit();
     window.addEventListener('resize', fit);
     return () => {
@@ -96,7 +97,7 @@ export function PrintView({ pattern: p, backHref = '#/', onBack }: Props) {
         </label>
         <span className="muted">{t(`${pages.length + 1} หน้า (A4)`, `${pages.length + 1} pages (A4)`)}</span>
         {buy.length > 0 && (
-          <button className="btn sm ghost" onClick={copyList} title={t('คัดลอกรายการด้ายที่ต้องซื้อ ไปวางใน LINE หรือโน้ต', 'Copy the threads to buy, to paste into a chat or notes')}>
+          <button className="btn ghost" onClick={copyList} title={t('คัดลอกรายการด้ายที่ต้องซื้อ ไปวางใน LINE หรือโน้ต', 'Copy the threads to buy, to paste into a chat or notes')}>
             <Icon name={copied ? 'check' : 'copy'} size={15} /> {copied ? t('คัดลอกแล้ว', 'Copied') : t(`รายการต้องซื้อ (${buy.length})`, `To buy (${buy.length})`)}
           </button>
         )}
