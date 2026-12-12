@@ -23,6 +23,13 @@ export function TransferDialog({ pattern, onClose }: Props) {
   const [big, setBig] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pct = pattern.progress ? computeProgress(pattern).pct : 0;
+  // redraw on resize / rotation, so the full-screen QR still fills the screen
+  const [view, setView] = useState(() => [window.innerWidth, window.innerHeight]);
+  useEffect(() => {
+    const on = () => setView([window.innerWidth, window.innerHeight]);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -46,21 +53,30 @@ export function TransferDialog({ pattern, onClose }: Props) {
     const n = qr.getModuleCount();
     setModules(n);
     const quiet = 4;
-    const target = big ? Math.min(window.innerWidth, window.innerHeight) - 48 : Math.min(300, window.innerWidth - 96);
-    const scale = Math.max(1, Math.floor(target / (n + quiet * 2)));
-    const size = (n + quiet * 2) * scale;
-    c.width = size;
-    c.height = size;
-    c.style.width = `${size}px`;
-    c.style.height = `${size}px`;
+    const [vw, vh] = view;
+    const target = Math.floor(big ? Math.min(vw, vh) - 48 : Math.min(300, vw - 96));
+    // Drawn in DEVICE pixels. With room for 3+ device pixels per module (2x/3x phones) it fills the target,
+    // module edges rounded to whole pixels (they differ by at most one pixel, which scanners read fine);
+    // with less room it falls back to a whole number per module, as uneven 1-2 px modules don't scan.
+    // A whole number of CSS pixels per module left a dense QR the same 266 px when "enlarged" on a
+    // phone, and only 133 px in the dialog on 320 px phones.
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const raw = (target * dpr) / (n + quiet * 2);
+    const scale = raw >= 3 ? raw : Math.max(1, Math.floor(raw));
+    const px = Math.round((n + quiet * 2) * scale);
+    const edge = (i: number) => Math.round((i + quiet) * scale);
+    c.width = px;
+    c.height = px;
+    c.style.width = `${px / dpr}px`;
+    c.style.height = `${px / dpr}px`;
     const ctx = c.getContext('2d')!;
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, size, size);
+    ctx.fillRect(0, 0, px, px);
     ctx.fillStyle = '#111111';
     for (let y = 0; y < n; y++) {
-      for (let x = 0; x < n; x++) if (qr.isDark(y, x)) ctx.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale);
+      for (let x = 0; x < n; x++) if (qr.isDark(y, x)) ctx.fillRect(edge(x), edge(y), edge(x + 1) - edge(x), edge(y + 1) - edge(y));
     }
-  }, [url, big]);
+  }, [url, big, view]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') (big ? setBig(false) : onClose()); };
