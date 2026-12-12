@@ -58,9 +58,11 @@ export function FeedbackDialog() {
       setState('sent');
     } catch (e) {
       setState('idle');
+      // people see a plain message; the server's technical reason only goes to the console
+      console.warn('feedback not sent:', e);
       setErr(navigator.onLine === false
         ? t('ไม่มีอินเทอร์เน็ต ข้อความยังอยู่ ลองส่งอีกครั้งเมื่อออนไลน์', 'You’re offline. Your message is kept; send again when you’re online.')
-        : t('ส่งไม่สำเร็จ ลองอีกครั้ง', 'Couldn’t send. Please try again.') + ` (${(e as Error).message})`);
+        : t('ส่งไม่สำเร็จ ข้อความยังอยู่ ลองส่งอีกครั้งในอีกสักครู่', 'Couldn’t send. Your message is kept; please try again in a moment.'));
     }
   };
 
